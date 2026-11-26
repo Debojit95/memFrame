@@ -38,7 +38,7 @@ async def normalize(op_result: dict, session, *, include_result: bool = True, ad
 
     payload = {"ok": True, "message": op_result.get("message") or ""}
     for key, value in op_result.items():
-        if key in ("is_error", "error_message", "current_state", "message"):
+        if key in ("is_error", "error_message", "current_state", "message", "_cache"):
             continue
         if key == "result":
             if not include_result:

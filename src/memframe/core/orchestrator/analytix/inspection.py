@@ -1,3 +1,4 @@
+import json
 from typing import Optional, Dict, Any, List
 from memframe.cache import record_call
 from memframe.core.analytix.inspection import GeneralTableOps, make_table_ops
@@ -163,6 +164,7 @@ class TableOpsOrchestrator:
 
         backend = self._memframe._backend
         data_id = self._data_id or self._memframe._active_id
+        opidx = meta.get("opidx")
         copy = bool(meta.get("from_cache") and meta.get("assigned"))
 
         async with backend._locked_op(data_id):
@@ -179,6 +181,7 @@ class TableOpsOrchestrator:
                     "Only operations that generate exactly one column can "
                     "be assigned"
                 )
+            source = generated[0]
             # ponytail: the adopt statements run under the per-dataset lock but
             # not an explicit transaction (DuckDB rejects a second transaction
             # here after the op's cache write). A failed overwrite can leave the
@@ -186,10 +189,43 @@ class TableOpsOrchestrator:
             result = await ops.dataframe_adopt_column(
                 table,
                 schema,
-                source=generated[0],
+                source=source,
                 target=target,
                 copy=copy,
             )
+            if isinstance(result, dict) and not result.get("is_error"):
+                mutated = bool(result.get("mutates", True))
+                new_epoch = None
+                fingerprint = None
+                if mutated:
+                    new_epoch = await record_call.bump_epoch(backend, data_id)
+                    fingerprint = await record_call.fingerprint(
+                        backend, table, schema
+                    )
+                if opidx is not None:
+                    if target == source:
+                        await self._memframe._aupdate_method_call_entry(
+                            data_id, opidx, assigned=True
+                        )
+                    elif copy:
+                        await self._memframe._acopy_method_call_entry(
+                            data_id,
+                            opidx,
+                            target=target,
+                            fingerprint=fingerprint,
+                            epoch=new_epoch,
+                        )
+                    else:
+                        target_cols = json.dumps([target])
+                        await self._memframe._aupdate_method_call_entry(
+                            data_id,
+                            opidx,
+                            generated_cols=target_cols,
+                            result_cols=target_cols,
+                            base_fingerprint=fingerprint,
+                            epoch=new_epoch,
+                            assigned=True,
+                        )
 
         if isinstance(result, dict) and not result.get("is_error"):
             uploader = getattr(self._memframe, "_uploader", None)

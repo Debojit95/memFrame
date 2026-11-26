@@ -340,6 +340,7 @@ class OpsMixin:
         order_position_dtype: Optional[str] = None,
         order_kind: Optional[str] = None,
         order_limit: Optional[int] = None,
+        assigned: bool = False,
     ) -> int:
         if not self._backend:
             raise ConnectionNotReady("Not connected.")
@@ -356,7 +357,8 @@ class OpsMixin:
                 f"generated_table_name, is_deep_cache, schema, table_scope, base_fingerprint, "
                 f"result_envelope, cache_kind, ref_schema, ref_table, involved_cols, "
                 f"generated_cols, result_cols, owns_table, epoch, input_refs, "
-                f"order_schema, order_table, order_position_dtype, order_kind, order_limit) "
+                f"order_schema, order_table, order_position_dtype, order_kind, order_limit, "
+                f"assigned) "
                 f"VALUES ({self._placeholder(1)}, {self._placeholder(2)}, {self._placeholder(3)}, "
                 f"{self._placeholder(4)}, {self._placeholder(5)}, {self._placeholder(6)}, "
                 f"{self._placeholder(7)}, {self._placeholder(8)}, {self._placeholder(9)}, {self._placeholder(10)}, "
@@ -365,16 +367,98 @@ class OpsMixin:
                 f"{self._placeholder(17)}, {self._placeholder(18)}, {self._placeholder(19)}, "
                 f"{self._placeholder(20)}, {self._placeholder(21)}, {self._placeholder(22)}, "
                 f"{self._placeholder(23)}, {self._placeholder(24)}, {self._placeholder(25)}, "
-                f"{self._placeholder(26)}, {self._placeholder(27)})",
+                f"{self._placeholder(26)}, {self._placeholder(27)}, {self._placeholder(28)})",
                 data_id, opidx, "method_call", class_name, method_name,
                 args_sig, kwargs_sig,
                 generated_table_name, is_deep_cache, schema,
                 table_scope, base_fingerprint, result_envelope,
                 cache_kind, ref_schema, ref_table, involved_cols,
                 generated_cols, result_cols, owns_table, epoch, input_refs,
-                order_schema, order_table, order_position_dtype, order_kind, order_limit,
+                order_schema, order_table, order_position_dtype, order_kind,
+                order_limit, assigned,
             )
             return opidx
+
+    async def _aupdate_method_call_entry(self, data_id: str, opidx: int, **fields) -> None:
+        """Update selected cache-registry fields for one method-call entry."""
+        allowed = (
+            "generated_cols", "result_cols", "base_fingerprint", "epoch",
+            "assigned", "result_envelope",
+        )
+        assignments = []
+        params = []
+        for column in allowed:
+            if column not in fields or fields[column] is None:
+                continue
+            params.append(fields[column])
+            assignments.append(f"{column} = {self._placeholder(len(params))}")
+        if not assignments:
+            return
+        params.extend([data_id, opidx])
+        where = (
+            f"WHERE data_id = {self._placeholder(len(params) - 1)} "
+            f"AND opidx = {self._placeholder(len(params))}"
+        )
+        if getattr(self._backend, "backend", None) == "clickhouse":
+            sql = (
+                f"ALTER TABLE {self._backend.cache_registry_table} "
+                f"UPDATE {', '.join(assignments)} {where} "
+                f"SETTINGS mutations_sync = 1"
+            )
+        else:
+            sql = (
+                f"UPDATE {self._backend.cache_registry_table} "
+                f"SET {', '.join(assignments)} {where}"
+            )
+        await self._backend.execute(sql, *params)
+
+    async def _acopy_method_call_entry(
+        self, data_id: str, source_opidx: int, *, target: str,
+        fingerprint: str, epoch: int,
+    ) -> Optional[int]:
+        """Duplicate a ref cache entry under a new assigned column name."""
+        if source_opidx is None:
+            return None
+        row = await self._backend.fetch_row(
+            f"SELECT class_name, method_name, args, kwargs, generated_table_name, "
+            f"is_deep_cache, schema, table_scope, result_envelope, cache_kind, "
+            f"ref_schema, ref_table, involved_cols, owns_table, input_refs, "
+            f"order_schema, order_table, order_position_dtype, order_kind, order_limit "
+            f"FROM {self._backend.cache_registry_table} "
+            f"WHERE data_id = {self._placeholder(1)} "
+            f"AND opidx = {self._placeholder(2)}",
+            data_id, source_opidx,
+        )
+        if not row or row[9] != "ref" or bool(row[13]):
+            return None
+        return await self._arecord_method_call(
+            data_id=data_id,
+            class_name=row[0],
+            method_name=row[1],
+            args_sig=row[2],
+            kwargs_sig=row[3],
+            generated_table_name=row[4],
+            is_deep_cache=bool(row[5]),
+            schema=row[6],
+            table_scope=row[7],
+            base_fingerprint=fingerprint,
+            result_envelope=row[8],
+            cache_kind=row[9],
+            ref_schema=row[10],
+            ref_table=row[11],
+            involved_cols=row[12],
+            generated_cols=json.dumps([target]),
+            result_cols=json.dumps([target]),
+            owns_table=False,
+            epoch=epoch,
+            input_refs=row[14],
+            order_schema=row[15],
+            order_table=row[16],
+            order_position_dtype=row[17],
+            order_kind=row[18],
+            order_limit=row[19],
+            assigned=True,
+        )
 
     # ── operation listing / retrieval ────────────────────────────
 

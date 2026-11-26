@@ -5,12 +5,14 @@ retargeting is covered separately once the registry plumbing lands.
 """
 
 import asyncio
+import json
 
 import pandas as pd
 import pytest
 
 from memframe import MemFrame
 from memframe.exceptions import ConfigurationError, OperationError
+from memframe.wrappers.analytix.inspection import TableOpsWrapper
 
 
 @pytest.fixture
@@ -115,3 +117,72 @@ def test_async_aset_adopts_generated_column(ctx):
 
     assert frame["w"].tolist() == [11, 12, 13]
     assert "q" not in frame.columns
+
+
+def _insert_entries(ctx):
+    backend = ctx.memframe._backend
+    return asyncio.run(
+        backend.fetch(
+            f"SELECT opidx, generated_cols, result_cols, assigned, epoch, "
+            f"base_fingerprint FROM {backend.cache_registry_table} "
+            f"WHERE data_id = {backend.placeholder(1)} "
+            f"AND method_name = 'insert' ORDER BY opidx",
+            ctx._data_id,
+        )
+    )
+
+
+def test_first_assignment_retargets_cache_entry(ctx):
+    ctx["a1"] = ctx.insert(column="y", value=[4, 5, 6])
+    entries = _insert_entries(ctx)
+
+    assert len(entries) == 1
+    _, generated, result_cols, assigned, epoch, fingerprint = entries[0]
+    assert json.loads(generated) == ["a1"]
+    assert json.loads(result_cols) == ["a1"]
+    assert bool(assigned) is True
+    assert int(epoch) > 0
+    assert "a1" in fingerprint
+
+
+def test_second_assignment_copies_and_creates_a_new_cache_entry(ctx):
+    ctx["a1"] = ctx.insert(column="y", value=[4, 5, 6])
+    ctx["b1"] = ctx.insert(column="y", value=[4, 5, 6])
+
+    frame = _frame(ctx)
+    assert frame["a1"].tolist() == [4, 5, 6]
+    assert frame["b1"].tolist() == [4, 5, 6]
+
+    entries = _insert_entries(ctx)
+    assert len(entries) == 2
+    assert json.loads(entries[0][1]) == ["a1"]
+    assert json.loads(entries[1][1]) == ["b1"]
+    assert all(bool(entry[3]) for entry in entries)
+
+
+def test_bare_repeat_hits_latest_assigned_column(ctx):
+    ctx["a1"] = ctx.insert(column="y", value=[4, 5, 6])
+    ctx["b1"] = ctx.insert(column="y", value=[4, 5, 6])
+
+    response = asyncio.run(
+        TableOpsWrapper(ctx).ainsert(column="y", value=[4, 5, 6])
+    )
+
+    assert response["result_metadata"]["from_cache"] is True
+    assert response["generated_cols"] == ["b1"]
+    assert response["_cache"]["assigned"] is True
+    assert list(response["result"].columns) == ["b1"]
+
+
+def test_source_change_invalidates_assigned_entry(ctx):
+    ctx["a1"] = ctx.insert(column="y", value=[4, 5, 6])
+    ctx["a1"] = [10, 20, 30]
+    ctx["c1"] = ctx.insert(column="y", value=[4, 5, 6])
+
+    frame = _frame(ctx)
+    assert frame["a1"].tolist() == [10, 20, 30]
+    assert frame["c1"].tolist() == [4, 5, 6]
+
+    entries = _insert_entries(ctx)
+    generated = [json.loads(entry[1]) for entry in entries]
+    assert ["c1"] in generated

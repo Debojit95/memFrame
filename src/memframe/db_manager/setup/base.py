@@ -171,6 +171,9 @@ class DatabaseBackend(ABC):
             "result_cols": "TEXT",
             "owns_table": "BOOLEAN",
             "epoch": "BIGINT",
+            # Set once a generated column is adopted under a user name; later
+            # assignments copy the cached column instead of renaming it.
+            "assigned": "BOOLEAN",
             "input_refs": "TEXT",
             # Ordering replay (sort/filter): permutation table + kind/limit.
             "order_schema": "TEXT",
@@ -186,6 +189,7 @@ class DatabaseBackend(ABC):
                     ch_type = {
                         "is_deep_cache": "Bool",
                         "owns_table": "Bool",
+                        "assigned": "Bool",
                         "epoch": "Int64",
                         "order_limit": "Int64",
                     }.get(column_name, "Nullable(String)")

@@ -255,15 +255,32 @@ class CacheManager:
 
     async def _bump_epoch(self, backend, data_id: str) -> int:
         try:
-            await backend.execute(
-                f"UPDATE {backend.csv_registry_table} "
-                f"SET cache_epoch = COALESCE(cache_epoch, 0) + 1 "
-                f"WHERE data_id = {backend.placeholder(1)}",
-                data_id,
-            )
+            if getattr(backend, "backend", None) == Backend.CLICKHOUSE:
+                await backend.execute(
+                    f"ALTER TABLE {backend.csv_registry_table} "
+                    f"UPDATE cache_epoch = COALESCE(cache_epoch, 0) + 1 "
+                    f"WHERE data_id = {backend.placeholder(1)} "
+                    f"SETTINGS mutations_sync = 1",
+                    data_id,
+                )
+            else:
+                await backend.execute(
+                    f"UPDATE {backend.csv_registry_table} "
+                    f"SET cache_epoch = COALESCE(cache_epoch, 0) + 1 "
+                    f"WHERE data_id = {backend.placeholder(1)}",
+                    data_id,
+                )
         except Exception as exc:
             logger.warning("[cache] epoch bump failed for data_id=%s: %s", data_id, exc)
         return await self._current_epoch(backend, data_id)
+
+    async def bump_epoch(self, backend, data_id: str) -> int:
+        """Public epoch bump for callers that mutate outside ``record_call``."""
+        return await self._bump_epoch(backend, data_id)
+
+    async def fingerprint(self, backend, table: str, schema: str) -> Optional[str]:
+        """Public base-table fingerprint used by assignment cache retargeting."""
+        return await self._base_fingerprint(backend, table, schema)
 
     # ── ref results ────────────────────────────────────────────────
     def _ref_columns(self, result: Dict[str, Any]) -> List[str]:
@@ -510,6 +527,9 @@ class CacheManager:
         self, payload: Dict[str, Any], cached: Any,
         bare_name: Optional[str] = None, schema: Optional[str] = None,
         envelope: Optional[str] = None, kind: str = "ref",
+        opidx: Optional[int] = None, assigned: bool = False,
+        registry_generated: Optional[List[str]] = None,
+        result_cols: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         cached = strip_hidden(cached)
         stored: Dict[str, Any] = {}
@@ -525,6 +545,8 @@ class CacheManager:
         if not isinstance(generated, list) or not generated:
             single = stored.get("new_column")
             generated = [single] if single else []
+        if registry_generated:
+            generated = list(registry_generated)
 
         dtypes = stored.get("result_dtypes")
         if isinstance(dtypes, dict) and isinstance(cached, pd.DataFrame):
@@ -558,10 +580,15 @@ class CacheManager:
                 "result": cached,
             }
             response.setdefault("involved_cols", [])
-            response["generated_cols"] = list(
-                stored.get("generated_cols") or generated
-            )
-            response.setdefault("new_columns", generated)
+            response["generated_cols"] = list(generated)
+            response["new_columns"] = list(generated)
+            if len(generated) == 1:
+                response["new_column"] = generated[0]
+            response["_cache"] = {
+                "opidx": opidx,
+                "from_cache": True,
+                "assigned": bool(assigned),
+            }
             response["result_metadata"] = {
                 "from_cache": True,
                 "cache_kind": "actual",
@@ -588,8 +615,15 @@ class CacheManager:
             "new_table": bare_name,
         }
         response.setdefault("involved_cols", [])
-        response.setdefault("new_columns", generated)
+        response["new_columns"] = list(generated)
         response["generated_cols"] = list(generated)
+        if len(generated) == 1:
+            response["new_column"] = generated[0]
+        response["_cache"] = {
+            "opidx": opidx,
+            "from_cache": True,
+            "assigned": bool(assigned),
+        }
         response["result_metadata"] = {
             "from_cache": True,
             "cache_kind": "ref",
@@ -734,7 +768,8 @@ class CacheManager:
                                    result_envelope, cache_kind, ref_schema, ref_table,
                                    involved_cols, generated_cols, result_cols, epoch,
                                    owns_table, order_schema, order_table,
-                                   order_position_dtype, order_kind, order_limit
+                                   order_position_dtype, order_kind, order_limit,
+                                   assigned
                             FROM {backend.cache_registry_table}
                             WHERE data_id = {backend.placeholder(1)}
                               AND operation_type = 'method_call'
@@ -769,6 +804,7 @@ class CacheManager:
                             order_position_dtype = row[15] if len(row) > 15 else None
                             order_kind = row[16] if len(row) > 16 else None
                             order_limit = row[17] if len(row) > 17 else None
+                            assigned = bool(row[18]) if len(row) > 18 else False
                             sch = sch or backend.cache_schema
                             current_fp = await manager._read_fingerprint(backend, data_id, ops_parent)
                             stale = False
@@ -864,7 +900,10 @@ class CacheManager:
                                         )
                                         return manager._make_hit_response(
                                             payload, cached, envelope=stored_envelope,
-                                            kind="actual",
+                                            kind="actual", opidx=opidx,
+                                            assigned=assigned,
+                                            registry_generated=generated,
+                                            result_cols=result_cols,
                                         )
                             elif stored_kind == "ref":
                                 cols = result_cols or manager._ref_columns(
@@ -890,7 +929,10 @@ class CacheManager:
                                     )
                                     return manager._make_hit_response(
                                         payload, cached, target_table, target_schema,
-                                        stored_envelope, kind="ref",
+                                        stored_envelope, kind="ref", opidx=opidx,
+                                        assigned=assigned,
+                                        registry_generated=generated,
+                                        result_cols=result_cols,
                                     )
                             else:
                                 bare, sch = row[0], row[1]
@@ -906,6 +948,9 @@ class CacheManager:
                                     )
                                     return manager._make_hit_response(
                                         payload, cached, bare, sch, stored_envelope,
+                                        opidx=opidx, assigned=assigned,
+                                        registry_generated=generated,
+                                        result_cols=result_cols,
                                     )
                             logger.info(
                                 "[cache] MISS %s data_id=%s — registry row found but reload failed",
@@ -931,6 +976,7 @@ class CacheManager:
                     actual_format = None
                     actual_payload = None
                     epoch = 0
+                    opidx = None
                     store_deep = is_deep
                     order_schema = None
                     order_table = None
@@ -1284,6 +1330,12 @@ class CacheManager:
                         "[cache] STORE %s.%s data_id=%s (signature-only)",
                         payload["class_name"], payload["method_name"], data_id,
                     )
+                if isinstance(result, dict):
+                    result["_cache"] = {
+                        "opidx": opidx,
+                        "from_cache": False,
+                        "assigned": False,
+                    }
                 return result
             return async_wrapper
         else:
