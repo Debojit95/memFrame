@@ -147,6 +147,56 @@ class TableOpsOrchestrator:
                     await uploader._refresh_public_view(data_id)
         return result
 
+    async def _adopt_generated(self, target: str, meta: Dict[str, Any]) -> Dict[str, Any]:
+        """Adopt a single generated column under ``target``."""
+        if not isinstance(target, str):
+            return fail("column name must be a string")
+        ops = await self._ensure_ops()
+        table, schema = await self._get_context()
+        meta = meta or {}
+        generated = list(meta.get("generated_cols") or [])
+        new_table = meta.get("new_table")
+        if new_table and new_table != table:
+            return fail(
+                "Only generated columns in the active dataset can be assigned"
+            )
+
+        backend = self._memframe._backend
+        data_id = self._data_id or self._memframe._active_id
+        copy = bool(meta.get("from_cache") and meta.get("assigned"))
+
+        async with backend._locked_op(data_id):
+            try:
+                assert_user_column(target)
+            except ValueError as exc:
+                if generated:
+                    await ops.dataframe_drop_columns(table, schema, generated)
+                return fail(str(exc))
+            if len(generated) != 1:
+                if generated:
+                    await ops.dataframe_drop_columns(table, schema, generated)
+                return fail(
+                    "Only operations that generate exactly one column can "
+                    "be assigned"
+                )
+            # ponytail: the adopt statements run under the per-dataset lock but
+            # not an explicit transaction (DuckDB rejects a second transaction
+            # here after the op's cache write). A failed overwrite can leave the
+            # generated source column behind; drop it on retry.
+            result = await ops.dataframe_adopt_column(
+                table,
+                schema,
+                source=generated[0],
+                target=target,
+                copy=copy,
+            )
+
+        if isinstance(result, dict) and not result.get("is_error"):
+            uploader = getattr(self._memframe, "_uploader", None)
+            if uploader is not None and data_id:
+                await uploader._refresh_public_view(data_id)
+        return result
+
     @record_call(deep_cache=True)
     async def rename(self, columns: Dict[str, str]) -> Dict[str, Any]:
         try:

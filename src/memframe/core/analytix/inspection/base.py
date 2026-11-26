@@ -1117,6 +1117,105 @@ class GeneralTableOps:
         except Exception as e:
             return self._error_response(str(e))
 
+    async def dataframe_adopt_column(
+        self, table: str, schema: str, source: str, target: str,
+        copy: bool = False, **kwargs,
+    ) -> Dict[str, Any]:
+        """Name a generated column, or copy it to an additional name."""
+        try:
+            table = SQLIdentifierSanitizer.sanitize(table)
+            source = SQLIdentifierSanitizer.sanitize(source)
+            target = SQLIdentifierSanitizer.sanitize(target)
+            if target == MF_IDX or source == MF_IDX:
+                return self._error_response(
+                    f"'{MF_IDX}' is a reserved internal column"
+                )
+            qualified = self._qualified_table(table, schema)
+            column_types = await self._get_column_types(table, schema)
+            src_type = column_types.get(source)
+            if src_type is None:
+                return self._error_response(
+                    f"Generated column '{source}' was not found"
+                )
+
+            mutated = True
+            if target == source:
+                mutated = False
+            elif copy:
+                if target not in column_types:
+                    await self._exec(
+                        f"ALTER TABLE {qualified} ADD COLUMN "
+                        f"{self.db.quote_identifier(target)} {src_type}"
+                    )
+                await self._exec(
+                    self._update_stmt(
+                        qualified,
+                        f"{self.db.quote_identifier(target)} = "
+                        f"{self.db.quote_identifier(source)}",
+                    )
+                )
+            elif target in column_types:
+                await self._exec(
+                    self._update_stmt(
+                        qualified,
+                        f"{self.db.quote_identifier(target)} = "
+                        f"{self.db.quote_identifier(source)}",
+                    )
+                )
+                await self._exec(
+                    f"ALTER TABLE {qualified} DROP COLUMN "
+                    f"{self.db.quote_identifier(source)}"
+                )
+            else:
+                await self._exec(
+                    f"ALTER TABLE {qualified} RENAME COLUMN "
+                    f"{self.db.quote_identifier(source)} TO "
+                    f"{self.db.quote_identifier(target)}"
+                )
+
+            current_df = await self._get_table_dataframe(table, schema)
+            return self._success_response(
+                message=f"Column '{source}' assigned to '{target}'",
+                involved_cols=[source],
+                generated_cols=[target],
+                result=current_df,
+                new_table=table,
+                cache_kind="ref",
+                ref_schema=schema,
+                ref_table=table,
+                result_cols=[target],
+                mutates=mutated,
+            )
+        except Exception as e:
+            return self._error_response(str(e))
+
+    async def dataframe_drop_columns(
+        self, table: str, schema: str, columns: List[str], **kwargs,
+    ) -> Dict[str, Any]:
+        """Best-effort in-place removal of generated columns."""
+        try:
+            table = SQLIdentifierSanitizer.sanitize(table)
+            qualified = self._qualified_table(table, schema)
+            dropped = []
+            for column in columns:
+                safe = SQLIdentifierSanitizer.sanitize(column)
+                if safe == MF_IDX:
+                    continue
+                await self._exec(
+                    f"ALTER TABLE {qualified} DROP COLUMN IF EXISTS "
+                    f"{self.db.quote_identifier(safe)}"
+                )
+                dropped.append(safe)
+            current_df = await self._get_table_dataframe(table, schema)
+            return self._success_response(
+                message=f"Dropped generated columns: {dropped}",
+                result=current_df,
+                new_table=table,
+                mutates=bool(dropped),
+            )
+        except Exception as e:
+            return self._error_response(str(e))
+
     async def dataframe_map(self, table: str, schema: str, func: str, na_action: Optional[str] = None, columns: Optional[List[str]] = None, datetime_action: str = "skip", **kwargs) -> Dict[str, Any]:
         try:
             table = SQLIdentifierSanitizer.sanitize(table)

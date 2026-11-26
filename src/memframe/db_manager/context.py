@@ -16,14 +16,37 @@ from memframe.db_manager.adapters.duckdb import DuckDBAdapter
 from memframe.db_manager.adapters.clickhouse import ClickHouseAdapter
 from memframe.exceptions import (
     BackendNotSupported,
+    ConfigurationError,
     ConnectionNotReady,
     DataNotFound,
 )
 from memframe.utils.async_sync import async_to_sync
-from memframe.core.analytix._response import unwrap_response
+from memframe.core.analytix._response import is_operation_response, unwrap_response
 
 
 logger = logging.getLogger("memFrame")
+
+
+def _public_value(value: Any) -> Any:
+    """Unwrap an operation response and tag single-column results for assignment."""
+    raw = value
+    result = strip_hidden(unwrap_response(raw))
+    if not is_operation_response(raw) or not hasattr(result, "attrs"):
+        return result
+
+    generated = raw.get("generated_cols") or raw.get("new_columns") or []
+    if not generated and raw.get("new_column"):
+        generated = [raw["new_column"]]
+    cache = raw.get("_cache") or {}
+    metadata = raw.get("result_metadata") or {}
+    result.attrs["memframe_op"] = {
+        "generated_cols": list(generated or []),
+        "new_table": raw.get("new_table") or raw.get("generated_table_name"),
+        "from_cache": bool(cache.get("from_cache", metadata.get("from_cache", False))),
+        "assigned": bool(cache.get("assigned", False)),
+        "opidx": cache.get("opidx"),
+    }
+    return result
 
 
 def _public_result(method):
@@ -33,10 +56,10 @@ def _public_result(method):
         value = method(*args, **kwargs)
         if inspect.isawaitable(value):
             async def resolve():
-                return strip_hidden(unwrap_response(await value))
+                return _public_value(await value)
 
             return resolve()
-        return strip_hidden(unwrap_response(value))
+        return _public_value(value)
 
     return wrapped
 
@@ -173,12 +196,37 @@ class ContextManager:
     def __setitem__(self, key: str, value: Any) -> None:
         """Assign values to a column: ``ctx["revenue"] = values``.
 
-        Values are positional (``_mf_idx`` row order); a Series index is
-        ignored. Use ``await ctx.ainsert(...)`` from async code.
+        A single-column operation result is adopted under the assigned name
+        (``ctx["clean"] = ctx.fillna(column)``). Literal values are inserted
+        positionally. Use ``await ctx.aset(...)`` from async code.
         """
         if not isinstance(key, str):
             raise TypeError("column name must be a string")
+        meta = getattr(value, "attrs", {}).get("memframe_op")
+        if meta is not None:
+            self._adopt_generated(key, meta)
+            return
+        if hasattr(value, "columns") and hasattr(value, "attrs"):
+            raise ConfigurationError(
+                "DataFrame assignment is not supported; assign a literal value "
+                "or a single-column operation result"
+            )
         self.insert(key, value)
+
+    async def aset(self, key: str, value: Any) -> None:
+        """Asynchronous form of ``ctx[key] = value``."""
+        if not isinstance(key, str):
+            raise TypeError("column name must be a string")
+        meta = getattr(value, "attrs", {}).get("memframe_op")
+        if meta is not None:
+            await self._aadopt_generated(key, meta)
+            return
+        if hasattr(value, "columns") and hasattr(value, "attrs"):
+            raise ConfigurationError(
+                "DataFrame assignment is not supported; assign a literal value "
+                "or a single-column operation result"
+            )
+        await self.ainsert(key, value)
 
     def groupby(self, *columns: str):
         # ponytail: unified GroupBy facade (stats + cumulative + window

@@ -312,6 +312,23 @@ class TableOpsWrapper(TableOpsOrchestrator):
             value=value,
         )
 
+    async def _aadopt_generated(
+        self,
+        target: str,
+        meta: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """Asynchronously adopt a single generated column as ``target``."""
+        return await super()._adopt_generated(target, meta)
+
+    @async_to_sync
+    async def _adopt_generated(
+        self,
+        target: str,
+        meta: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """Synchronously adopt a single generated column as ``target``."""
+        return await self._aadopt_generated(target, meta)
+
     # ==========================================================
     # RENAME
     # ==========================================================
