@@ -71,6 +71,7 @@ nav:
           - Dataset Operations: api/database.md
       - Example Data: api/example-data.md
       - memFrame:
+          - Column Assignment: api/assignment.md
           - Overview: api/memframe.md
           - Inspect: api/inspect.md
           - Clean: api/cleaning.md

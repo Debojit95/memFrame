@@ -47,7 +47,6 @@ Every inspect operation has synchronous and asynchronous forms:
 | `full_table(columns=None, chunk_size=None)` | `await afull_table(...)` | Full table or chunk iterator |
 | `astype(columns=None, dtypes=None, dtype_map=None)` | `await aastype(...)` | Cast selected columns |
 | `insert(column, value)` | `await ainsert(...)` | Create or overwrite a column from a scalar/list/tuple/Series |
-| `ctx["column"] = value` | — | Assignment sugar for `insert` (sync only) |
 | `rename(columns)` | `await arename(...)` | Rename columns |
 | `update(on, other_table, other_schema="upload", overwrite=True, errors="ignore")` | `await aupdate(...)` | Update from another table |
 | `dt.resample(column, freq, ...)` | `await dt.aresample(...)` | Time-series aggregation — see [Datetime](datetime.md#resampling) |
@@ -337,22 +336,10 @@ Supported dtype aliases:
 
 ### `insert`
 
-`insert` creates a typed column or overwrites an existing one. Values are
-assigned positionally in row (`_mf_idx`) order. A scalar is broadcast to every
-row; a list, tuple, or Series must match the row count. A pandas Series index
-is ignored. Sets are rejected because they have no defined row order.
-
-```python
-# scalar broadcast
-ctx["region"] = "retail"
-
-# list / tuple / Series (length must equal the row count)
-ctx["region"] = ["retail", "enterprise", "retail"]
-ctx["revenue"] = (10.0, 20.0, 30.0)
-ctx["score"] = df["score"]
-```
-
-The equivalent explicit methods are `insert` / `ainsert`:
+`insert` creates a typed column or overwrites an existing one. It is the
+explicit method behind the `ctx["column"] = value` assignment form; see
+[Column Assignment](assignment.md) for the assignment syntax, type inference,
+and cache behavior.
 
 ```python
 result = ctx.insert(column="region", value=["retail", "enterprise", "retail"])
@@ -365,10 +352,9 @@ result = await ctx.ainsert(
 )
 ```
 
-The column type is inferred from the values (`BOOLEAN`, `BIGINT`,
-`DOUBLE PRECISION`, `TIMESTAMP`, or `TEXT`). Missing values (`NaN`, `NaT`,
-`pd.NA`) become SQL `NULL`. Assignment is sync-only; inside a coroutine use
-`await ctx.ainsert(...)`.
+Values are positional in row (`_mf_idx`) order; a scalar is broadcast. Missing
+values (`NaN`, `NaT`, `pd.NA`) become SQL `NULL`. Sets are rejected because
+they have no row order.
 
 Parameters:
 

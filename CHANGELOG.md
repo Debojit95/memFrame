@@ -15,6 +15,12 @@ to [Semantic Versioning](https://semver.org/).
   works through an `ALTER TABLE ... UPDATE` mutation. Sets are rejected because
   they have no defined row order. Overwrites bump the cache epoch so downstream
   deep-cache entries are invalidated.
+- **Generated-column assignment**: `ctx["name"] = ctx.op(...)` adopts a
+  single generated column under the assigned name. The first assignment
+  renames the auto column and retargets the operation's cache entry; assigning
+  the same operation to another name copies the cached column and creates a new
+  cache entry. Multi-column and table-level operations cannot be assigned.
+  Async code uses `await ctx.aset(...)`.
 
 ## [0.18.0] - 2026-11-24
 
