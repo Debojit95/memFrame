@@ -25,16 +25,32 @@ def arithmetic_context():
 
 
 def test_arithmetic_success_returns_dataframe_result(arithmetic_context):
-    response = ArithmeticWrapper(arithmetic_context).add(
-        "value", 2, target_col="adjusted"
-    )
+    response = ArithmeticWrapper(arithmetic_context).add("value", 2)
 
     assert response["is_error"] is False
     assert response["error_message"] is None
     assert isinstance(response["result"], pd.DataFrame)
-    assert response["generated_cols"] == ["adjusted"]
+    assert len(response["generated_cols"]) == 1
+    assert response["generated_cols"][0].startswith("value_add")
     assert response["new_table"]
     assert response["expression"]
+
+
+def test_arithmetic_assignment_uses_target_name(arithmetic_context):
+    arithmetic_context["adjusted"] = arithmetic_context.add("value", 2)
+    frame = arithmetic_context.head(10)
+
+    assert frame["adjusted"].tolist() == [3.0, 4.0, 5.0]
+    assert not [c for c in frame.columns if c.startswith("value_add")]
+
+
+def test_float_scalar_auto_name_is_a_valid_identifier(arithmetic_context):
+    response = ArithmeticWrapper(arithmetic_context).add("value", 1.5)
+    generated = response["generated_cols"][0]
+
+    assert response["is_error"] is False
+    assert "." not in generated
+    assert generated in arithmetic_context.columns
 
 
 def test_arithmetic_failure_returns_common_error_shape():

@@ -4,13 +4,35 @@ from memframe_ai.tools._helpers import normalize
 def tools(session):
     w = session.wrappers.arithmetic
 
+    async def _finish(resp, target_col):
+        if target_col is None:
+            return await normalize(resp, session)
+        cache = resp.get("_cache") or {}
+        meta = {
+            "generated_cols": list(resp.get("generated_cols") or []),
+            "new_table": resp.get("new_table"),
+            "opidx": cache.get("opidx"),
+            "from_cache": bool(cache.get("from_cache", False)),
+            "assigned": bool(cache.get("assigned", False)),
+        }
+        adopted = await session.ops._aadopt_generated(target_col, meta)
+        return await normalize(
+            {
+                "is_error": False,
+                "message": resp.get("message") or "",
+                "result": adopted,
+                "involved_cols": resp.get("involved_cols") or [],
+                "generated_cols": [target_col],
+                "new_table": meta.get("new_table"),
+            },
+            session,
+        )
+
     async def _binary(method, col1, col2, target_col):
-        kwargs = {"target_col": target_col} if target_col is not None else {}
-        return await normalize(await method(col1, col2, **kwargs), session)
+        return await _finish(await method(col1, col2), target_col)
 
     async def _unary(method, column, target_col, **extra):
-        kwargs = {**extra, "target_col": target_col} if target_col is not None else extra
-        return await normalize(await method(column=column, **kwargs), session)
+        return await _finish(await method(column=column, **extra), target_col)
 
     # ----- binary ops -----
     async def add(col1, col2, target_col=None) -> dict:
@@ -60,8 +82,9 @@ def tools(session):
 
     async def round(column, digits=0, target_col=None) -> dict:
         """Round `column` to `digits` decimal places into a new column."""
-        kwargs = {"digits": digits, "target_col": target_col} if target_col is not None else {"digits": digits}
-        return await normalize(await w.around(column=column, **kwargs), session)
+        return await _finish(
+            await w.around(column=column, digits=digits), target_col
+        )
 
     async def ceil(column, target_col=None) -> dict:
         """Ceiling of `column` into a new column."""
@@ -73,8 +96,9 @@ def tools(session):
 
     async def truncate(column, digits=0, target_col=None) -> dict:
         """Truncate `column` to `digits` decimal places into a new column."""
-        kwargs = {"digits": digits, "target_col": target_col} if target_col is not None else {"digits": digits}
-        return await normalize(await w.atruncate(column=column, **kwargs), session)
+        return await _finish(
+            await w.atruncate(column=column, digits=digits), target_col
+        )
 
     # ----- exp / log / root -----
     async def exp(column, target_col=None) -> dict:
@@ -113,15 +137,15 @@ def tools(session):
     # ----- complex -----
     async def weighted_sum(col1, col2, weight1=1, weight2=1, target_col=None) -> dict:
         """Compute weight1·col1 + weight2·col2 into a new column."""
-        kwargs = {"weight1": weight1, "weight2": weight2}
-        if target_col is not None:
-            kwargs["target_col"] = target_col
-        return await normalize(await w.aweighted_sum(col1, col2, **kwargs), session)
+        return await _finish(
+            await w.aweighted_sum(col1, col2, weight1, weight2), target_col
+        )
 
     async def percentage_change(old_col, new_col, target_col=None) -> dict:
         """Compute (new − old) / old between `old_col` and `new_col` into a new column."""
-        kwargs = {"target_col": target_col} if target_col is not None else {}
-        return await normalize(await w.apercentage_change(old_col, new_col, **kwargs), session)
+        return await _finish(
+            await w.apercentage_change(old_col, new_col), target_col
+        )
 
     async def normalize_range(column, target_col=None) -> dict:
         """Normalize `column` to the configured numeric range into a new column."""

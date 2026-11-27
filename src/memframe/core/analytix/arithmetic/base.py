@@ -166,7 +166,12 @@ class ArithmeticOps:
             if isinstance(x, str):
                 return x.strip('"').strip("`").replace('"', '').replace(" ", "_")
             elif isinstance(x, (int, float)):
-                return SQLIdentifierSanitizer.sanitize(f"_{x}")
+                # ponytail: a float scalar's decimal point must not survive as
+                # qualified-name notation; the fetch path sanitizes it to "_"
+                # while ADD COLUMN quoted the dotted name, so normalize here.
+                return SQLIdentifierSanitizer.sanitize(
+                    f"_{x}".replace(".", "_"), allow_qualified=False
+                )
             return "scalar"
         parts = [f"{_clean(col1)}"]
         if op:

@@ -588,7 +588,8 @@ class TestArithmeticOperations:
     # Binary operations
     # ----------------------------------------------------
     def test_add(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.add("salary", "bonus", "total_income")
+        uploaded_ctx["total_income"] = uploaded_ctx.add("salary", "bonus")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "total_income")
 
@@ -597,7 +598,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["total_income"])
         self._record_result(
             test_name="add",
-            method_call='uploaded_ctx.add("salary", "bonus", "total_income")',
+            method_call='uploaded_ctx["total_income"] = uploaded_ctx.add("salary", "bonus")',
             pandas_call='df["salary"] + df["bonus"]',
             original_df=sample_df,
             memframe_df=res_df,
@@ -606,7 +607,8 @@ class TestArithmeticOperations:
         )
 
     def test_subtract(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.subtract("salary", "tax", "salary_after_tax")
+        uploaded_ctx["salary_after_tax"] = uploaded_ctx.subtract("salary", "tax")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "salary_after_tax")
 
@@ -615,7 +617,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["salary_after_tax"])
         self._record_result(
             test_name="subtract",
-            method_call='uploaded_ctx.subtract("salary", "tax", "salary_after_tax")',
+            method_call='uploaded_ctx["salary_after_tax"] = uploaded_ctx.subtract("salary", "tax")',
             pandas_call='df["salary"] - df["tax"]',
             original_df=sample_df,
             memframe_df=res_df,
@@ -624,7 +626,8 @@ class TestArithmeticOperations:
         )
 
     def test_multiply(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.mul("salary", 2, "double_salary")
+        uploaded_ctx["double_salary"] = uploaded_ctx.mul("salary", 2)
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "double_salary")
 
@@ -633,7 +636,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["double_salary"])
         self._record_result(
             test_name="multiply",
-            method_call='uploaded_ctx.mul("salary", 2, "double_salary")',
+            method_call='uploaded_ctx["double_salary"] = uploaded_ctx.mul("salary", 2)',
             pandas_call='df["salary"] * 2',
             original_df=sample_df,
             memframe_df=res_df,
@@ -648,7 +651,8 @@ class TestArithmeticOperations:
         })
         ctx = connected_memframe.upload_df(df, filename="arithmetic_numeric_text")
 
-        result = ctx.mul("A", "B", "product")
+        ctx["product"] = ctx.mul("A", "B")
+        result = ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "product")
 
@@ -657,7 +661,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["product"])
         self._record_result(
             test_name="multiply_numeric_text_column",
-            method_call='uploaded_ctx.mul("A", "B", "product")',
+            method_call='uploaded_ctx["product"] = uploaded_ctx.mul("A", "B")',
             pandas_call='df["A"] * pd.to_numeric(df["B"])',
             original_df=df,
             memframe_df=res_df,
@@ -666,7 +670,8 @@ class TestArithmeticOperations:
         )
 
     def test_divide(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.div("salary", 2, "half_salary")
+        uploaded_ctx["half_salary"] = uploaded_ctx.div("salary", 2)
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "half_salary")
 
@@ -675,7 +680,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["half_salary"])
         self._record_result(
             test_name="divide",
-            method_call='uploaded_ctx.div("salary", 2, "half_salary")',
+            method_call='uploaded_ctx["half_salary"] = uploaded_ctx.div("salary", 2)',
             pandas_call='df["salary"] / 2',
             original_df=sample_df,
             memframe_df=res_df,
@@ -684,7 +689,8 @@ class TestArithmeticOperations:
         )
 
     def test_modulo(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.mod("salary", 300, "salary_mod")
+        uploaded_ctx["salary_mod"] = uploaded_ctx.mod("salary", 300)
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "salary_mod")
 
@@ -693,7 +699,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["salary_mod"])
         self._record_result(
             test_name="modulo",
-            method_call='uploaded_ctx.mod("salary", 300, "salary_mod")',
+            method_call='uploaded_ctx["salary_mod"] = uploaded_ctx.mod("salary", 300)',
             pandas_call='df["salary"] % 300',
             original_df=sample_df,
             memframe_df=res_df,
@@ -702,7 +708,8 @@ class TestArithmeticOperations:
         )
 
     def test_power(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.pow("tax", 2, "tax_squared")
+        uploaded_ctx["tax_squared"] = uploaded_ctx.pow("tax", 2)
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "tax_squared")
 
@@ -711,7 +718,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["tax_squared"])
         self._record_result(
             test_name="power",
-            method_call='uploaded_ctx.pow("tax", 2, "tax_squared")',
+            method_call='uploaded_ctx["tax_squared"] = uploaded_ctx.pow("tax", 2)',
             pandas_call='df["tax"] ** 2',
             original_df=sample_df,
             memframe_df=res_df,
@@ -720,7 +727,8 @@ class TestArithmeticOperations:
         )
 
     def test_add_scalar(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.add("salary", 100, "salary_plus_100")
+        uploaded_ctx["salary_plus_100"] = uploaded_ctx.add("salary", 100)
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "salary_plus_100")
 
@@ -729,7 +737,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["salary_plus_100"])
         self._record_result(
             test_name="add_scalar",
-            method_call='uploaded_ctx.add("salary", 100, "salary_plus_100")',
+            method_call='uploaded_ctx["salary_plus_100"] = uploaded_ctx.add("salary", 100)',
             pandas_call='df["salary"] + 100',
             original_df=sample_df,
             memframe_df=res_df,
@@ -738,7 +746,8 @@ class TestArithmeticOperations:
         )
 
     def test_add_scalar_first(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.add(100, "salary", "100_plus_salary")
+        uploaded_ctx["100_plus_salary"] = uploaded_ctx.add(100, "salary")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "100_plus_salary")
 
@@ -747,7 +756,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["100_plus_salary"])
         self._record_result(
             test_name="add_scalar_first",
-            method_call='uploaded_ctx.add(100, "salary", "100_plus_salary")',
+            method_call='uploaded_ctx["100_plus_salary"] = uploaded_ctx.add(100, "salary")',
             pandas_call='100 + df["salary"]',
             original_df=sample_df,
             memframe_df=res_df,
@@ -756,7 +765,8 @@ class TestArithmeticOperations:
         )
 
     def test_subtract_scalar(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.subtract("salary", 100, "salary_minus_100")
+        uploaded_ctx["salary_minus_100"] = uploaded_ctx.subtract("salary", 100)
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "salary_minus_100")
 
@@ -765,7 +775,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["salary_minus_100"])
         self._record_result(
             test_name="subtract_scalar",
-            method_call='uploaded_ctx.subtract("salary", 100, "salary_minus_100")',
+            method_call='uploaded_ctx["salary_minus_100"] = uploaded_ctx.subtract("salary", 100)',
             pandas_call='df["salary"] - 100',
             original_df=sample_df,
             memframe_df=res_df,
@@ -774,7 +784,8 @@ class TestArithmeticOperations:
         )
 
     def test_add_scalar_negative(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.add("negative_vals", -5, "neg_plus_minus5")
+        uploaded_ctx["neg_plus_minus5"] = uploaded_ctx.add("negative_vals", -5)
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "neg_plus_minus5")
 
@@ -783,7 +794,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["neg_plus_minus5"])
         self._record_result(
             test_name="add_scalar_negative",
-            method_call='uploaded_ctx.add("negative_vals", -5, "neg_plus_minus5")',
+            method_call='uploaded_ctx["neg_plus_minus5"] = uploaded_ctx.add("negative_vals", -5)',
             pandas_call='df["negative_vals"] + (-5)',
             original_df=sample_df,
             memframe_df=res_df,
@@ -792,7 +803,8 @@ class TestArithmeticOperations:
         )
 
     def test_add_float_scalar(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.add("score", 1.5, "score_plus_1_5")
+        uploaded_ctx["score_plus_1_5"] = uploaded_ctx.add("score", 1.5)
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "score_plus_1_5")
 
@@ -801,7 +813,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["score_plus_1_5"])
         self._record_result(
             test_name="add_float_scalar",
-            method_call='uploaded_ctx.add("score", 1.5, "score_plus_1_5")',
+            method_call='uploaded_ctx["score_plus_1_5"] = uploaded_ctx.add("score", 1.5)',
             pandas_call='df["score"] + 1.5',
             original_df=sample_df,
             memframe_df=res_df,
@@ -820,7 +832,8 @@ class TestArithmeticOperations:
     # Unary operations
     # ----------------------------------------------------
     def test_absolute(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.abs("negative_vals", "absolute_vals")
+        uploaded_ctx["absolute_vals"] = uploaded_ctx.abs("negative_vals")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "absolute_vals")
 
@@ -829,7 +842,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["absolute_vals"])
         self._record_result(
             test_name="absolute",
-            method_call='uploaded_ctx.abs("negative_vals", "absolute_vals")',
+            method_call='uploaded_ctx["absolute_vals"] = uploaded_ctx.abs("negative_vals")',
             pandas_call='df["negative_vals"].abs()',
             original_df=sample_df,
             memframe_df=res_df,
@@ -838,7 +851,8 @@ class TestArithmeticOperations:
         )
 
     def test_negate(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.negate("salary", "negative_salary")
+        uploaded_ctx["negative_salary"] = uploaded_ctx.negate("salary")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "negative_salary")
 
@@ -847,7 +861,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["negative_salary"])
         self._record_result(
             test_name="negate",
-            method_call='uploaded_ctx.negate("salary", "negative_salary")',
+            method_call='uploaded_ctx["negative_salary"] = uploaded_ctx.negate("salary")',
             pandas_call='-df["salary"]',
             original_df=sample_df,
             memframe_df=res_df,
@@ -856,7 +870,8 @@ class TestArithmeticOperations:
         )
 
     def test_round(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.round("float_vals", 2, "rounded_vals")
+        uploaded_ctx["rounded_vals"] = uploaded_ctx.round("float_vals", 2)
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "rounded_vals")
 
@@ -865,7 +880,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["rounded_vals"])
         self._record_result(
             test_name="round",
-            method_call='uploaded_ctx.round("float_vals", 2, "rounded_vals")',
+            method_call='uploaded_ctx["rounded_vals"] = uploaded_ctx.round("float_vals", 2)',
             pandas_call='df["float_vals"].round(2)',
             original_df=sample_df,
             memframe_df=res_df,
@@ -874,7 +889,8 @@ class TestArithmeticOperations:
         )
 
     def test_ceil(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.ceil("score", "ceil_score")
+        uploaded_ctx["ceil_score"] = uploaded_ctx.ceil("score")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "ceil_score")
 
@@ -883,7 +899,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["ceil_score"])
         self._record_result(
             test_name="ceil",
-            method_call='uploaded_ctx.ceil("score", "ceil_score")',
+            method_call='uploaded_ctx["ceil_score"] = uploaded_ctx.ceil("score")',
             pandas_call='np.ceil(df["score"])',
             original_df=sample_df,
             memframe_df=res_df,
@@ -892,7 +908,8 @@ class TestArithmeticOperations:
         )
 
     def test_floor(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.floor("score", "floor_score")
+        uploaded_ctx["floor_score"] = uploaded_ctx.floor("score")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "floor_score")
 
@@ -901,7 +918,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["floor_score"])
         self._record_result(
             test_name="floor",
-            method_call='uploaded_ctx.floor("score", "floor_score")',
+            method_call='uploaded_ctx["floor_score"] = uploaded_ctx.floor("score")',
             pandas_call='np.floor(df["score"])',
             original_df=sample_df,
             memframe_df=res_df,
@@ -910,7 +927,8 @@ class TestArithmeticOperations:
         )
 
     def test_truncate(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.truncate("float_vals", 2, "truncated_vals")
+        uploaded_ctx["truncated_vals"] = uploaded_ctx.truncate("float_vals", 2)
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "truncated_vals")
 
@@ -921,7 +939,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["truncated_vals"])
         self._record_result(
             test_name="truncate",
-            method_call='uploaded_ctx.truncate("float_vals", 2, "truncated_vals")',
+            method_call='uploaded_ctx["truncated_vals"] = uploaded_ctx.truncate("float_vals", 2)',
             pandas_call='df["float_vals"].apply(lambda x: math.trunc(x * 100) / 100)',
             original_df=sample_df,
             memframe_df=res_df,
@@ -934,7 +952,8 @@ class TestArithmeticOperations:
     # Exponential and logarithmic
     # ----------------------------------------------------
     def test_exp(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.exp("tax", "exp_tax")
+        uploaded_ctx["exp_tax"] = uploaded_ctx.exp("tax")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "exp_tax")
 
@@ -943,7 +962,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["exp_tax"])
         self._record_result(
             test_name="exp",
-            method_call='uploaded_ctx.exp("tax", "exp_tax")',
+            method_call='uploaded_ctx["exp_tax"] = uploaded_ctx.exp("tax")',
             pandas_call='np.exp(df["tax"])',
             original_df=sample_df,
             memframe_df=res_df,
@@ -952,7 +971,8 @@ class TestArithmeticOperations:
         )
 
     def test_log(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.log("salary", "log_salary")
+        uploaded_ctx["log_salary"] = uploaded_ctx.log("salary")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "log_salary")
 
@@ -961,7 +981,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["log_salary"])
         self._record_result(
             test_name="log",
-            method_call='uploaded_ctx.log("salary", "log_salary")',
+            method_call='uploaded_ctx["log_salary"] = uploaded_ctx.log("salary")',
             pandas_call='np.log(df["salary"])',
             original_df=sample_df,
             memframe_df=res_df,
@@ -970,7 +990,8 @@ class TestArithmeticOperations:
         )
 
     def test_log10(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.log10("salary", "log10_salary")
+        uploaded_ctx["log10_salary"] = uploaded_ctx.log10("salary")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "log10_salary")
 
@@ -979,7 +1000,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["log10_salary"])
         self._record_result(
             test_name="log10",
-            method_call='uploaded_ctx.log10("salary", "log10_salary")',
+            method_call='uploaded_ctx["log10_salary"] = uploaded_ctx.log10("salary")',
             pandas_call='np.log10(df["salary"])',
             original_df=sample_df,
             memframe_df=res_df,
@@ -988,7 +1009,8 @@ class TestArithmeticOperations:
         )
 
     def test_sqrt(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.sqrt("salary", "sqrt_salary")
+        uploaded_ctx["sqrt_salary"] = uploaded_ctx.sqrt("salary")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "sqrt_salary")
 
@@ -997,7 +1019,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["sqrt_salary"])
         self._record_result(
             test_name="sqrt",
-            method_call='uploaded_ctx.sqrt("salary", "sqrt_salary")',
+            method_call='uploaded_ctx["sqrt_salary"] = uploaded_ctx.sqrt("salary")',
             pandas_call='np.sqrt(df["salary"])',
             original_df=sample_df,
             memframe_df=res_df,
@@ -1009,7 +1031,8 @@ class TestArithmeticOperations:
     # Trigonometric functions
     # ----------------------------------------------------
     def test_sin(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.sin("angle", "sin_angle")
+        uploaded_ctx["sin_angle"] = uploaded_ctx.sin("angle")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "sin_angle")
 
@@ -1018,7 +1041,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["sin_angle"])
         self._record_result(
             test_name="sin",
-            method_call='uploaded_ctx.sin("angle", "sin_angle")',
+            method_call='uploaded_ctx["sin_angle"] = uploaded_ctx.sin("angle")',
             pandas_call='np.sin(df["angle"])',
             original_df=sample_df,
             memframe_df=res_df,
@@ -1027,7 +1050,8 @@ class TestArithmeticOperations:
         )
 
     def test_cos(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.cos("angle", "cos_angle")
+        uploaded_ctx["cos_angle"] = uploaded_ctx.cos("angle")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "cos_angle")
 
@@ -1036,7 +1060,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["cos_angle"])
         self._record_result(
             test_name="cos",
-            method_call='uploaded_ctx.cos("angle", "cos_angle")',
+            method_call='uploaded_ctx["cos_angle"] = uploaded_ctx.cos("angle")',
             pandas_call='np.cos(df["angle"])',
             original_df=sample_df,
             memframe_df=res_df,
@@ -1045,7 +1069,8 @@ class TestArithmeticOperations:
         )
 
     def test_tan(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.tan("angle", "tan_angle")
+        uploaded_ctx["tan_angle"] = uploaded_ctx.tan("angle")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "tan_angle")
 
@@ -1054,7 +1079,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["tan_angle"])
         self._record_result(
             test_name="tan",
-            method_call='uploaded_ctx.tan("angle", "tan_angle")',
+            method_call='uploaded_ctx["tan_angle"] = uploaded_ctx.tan("angle")',
             pandas_call='np.tan(df["angle"])',
             original_df=sample_df,
             memframe_df=res_df,
@@ -1063,7 +1088,8 @@ class TestArithmeticOperations:
         )
 
     def test_asin(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.asin("angle", "asin_angle")
+        uploaded_ctx["asin_angle"] = uploaded_ctx.asin("angle")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "asin_angle")
 
@@ -1072,7 +1098,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["asin_angle"])
         self._record_result(
             test_name="asin",
-            method_call='uploaded_ctx.asin("angle", "asin_angle")',
+            method_call='uploaded_ctx["asin_angle"] = uploaded_ctx.asin("angle")',
             pandas_call='np.arcsin(df["angle"])',
             original_df=sample_df,
             memframe_df=res_df,
@@ -1081,7 +1107,8 @@ class TestArithmeticOperations:
         )
 
     def test_acos(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.acos("angle", "acos_angle")
+        uploaded_ctx["acos_angle"] = uploaded_ctx.acos("angle")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "acos_angle")
 
@@ -1090,7 +1117,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["acos_angle"])
         self._record_result(
             test_name="acos",
-            method_call='uploaded_ctx.acos("angle", "acos_angle")',
+            method_call='uploaded_ctx["acos_angle"] = uploaded_ctx.acos("angle")',
             pandas_call='np.arccos(df["angle"])',
             original_df=sample_df,
             memframe_df=res_df,
@@ -1099,7 +1126,8 @@ class TestArithmeticOperations:
         )
 
     def test_atan(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.atan("angle", "atan_angle")
+        uploaded_ctx["atan_angle"] = uploaded_ctx.atan("angle")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "atan_angle")
 
@@ -1108,7 +1136,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["atan_angle"])
         self._record_result(
             test_name="atan",
-            method_call='uploaded_ctx.atan("angle", "atan_angle")',
+            method_call='uploaded_ctx["atan_angle"] = uploaded_ctx.atan("angle")',
             pandas_call='np.arctan(df["angle"])',
             original_df=sample_df,
             memframe_df=res_df,
@@ -1117,7 +1145,8 @@ class TestArithmeticOperations:
         )
 
     def test_atan2(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.atan2("salary", "bonus", "atan2_result")
+        uploaded_ctx["atan2_result"] = uploaded_ctx.atan2("salary", "bonus")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "atan2_result")
 
@@ -1126,7 +1155,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["atan2_result"])
         self._record_result(
             test_name="atan2",
-            method_call='uploaded_ctx.atan2("salary", "bonus", "atan2_result")',
+            method_call='uploaded_ctx["atan2_result"] = uploaded_ctx.atan2("salary", "bonus")',
             pandas_call='np.arctan2(df["salary"], df["bonus"])',
             original_df=sample_df,
             memframe_df=res_df,
@@ -1139,7 +1168,8 @@ class TestArithmeticOperations:
     # ----------------------------------------------------
     def test_weighted_average(self, uploaded_ctx, sample_df, backend_config):
         # Core method is weighted_average; wrapper may expose weighted_sum alias.
-        result = uploaded_ctx.weighted_sum("math", "science", 0.7, 0.3, "final_score")
+        uploaded_ctx["final_score"] = uploaded_ctx.weighted_sum("math", "science", 0.7, 0.3)
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "final_score")
 
@@ -1148,7 +1178,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["final_score"])
         self._record_result(
             test_name="weighted_average",
-            method_call='uploaded_ctx.weighted_sum("math", "science", 0.7, 0.3, "final_score")',
+            method_call='uploaded_ctx["final_score"] = uploaded_ctx.weighted_sum("math", "science", 0.7, 0.3)',
             pandas_call='(df["math"] * 0.7) + (df["science"] * 0.3)',
             original_df=sample_df,
             memframe_df=res_df,
@@ -1157,7 +1187,8 @@ class TestArithmeticOperations:
         )
 
     def test_percentage_change(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.percentage_change("old_price", "new_price", "pct_change")
+        uploaded_ctx["pct_change"] = uploaded_ctx.percentage_change("old_price", "new_price")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "pct_change")
 
@@ -1168,7 +1199,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["pct_change"])
         self._record_result(
             test_name="percentage_change",
-            method_call='uploaded_ctx.percentage_change("old_price", "new_price", "pct_change")',
+            method_call='uploaded_ctx["pct_change"] = uploaded_ctx.percentage_change("old_price", "new_price")',
             pandas_call='(df["new_price"] - df["old_price"]) / df["old_price"] * 100',
             original_df=sample_df,
             memframe_df=res_df,
@@ -1177,7 +1208,8 @@ class TestArithmeticOperations:
         )
 
     def test_normalize_range(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.normalize_range("salary", "normalized_salary")
+        uploaded_ctx["normalized_salary"] = uploaded_ctx.normalize_range("salary")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "normalized_salary")
 
@@ -1187,7 +1219,7 @@ class TestArithmeticOperations:
         assert_series_equal_loose(res_df[out_col], expected["normalized_salary"])
         self._record_result(
             test_name="normalize_range",
-            method_call='uploaded_ctx.normalize_range("salary", "normalized_salary")',
+            method_call='uploaded_ctx["normalized_salary"] = uploaded_ctx.normalize_range("salary")',
             pandas_call='(s - s.min()) / (s.max() - s.min())  # s = df["salary"]',
             original_df=sample_df,
             memframe_df=res_df,

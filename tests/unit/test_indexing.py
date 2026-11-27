@@ -96,7 +96,7 @@ def test_reserved_index_is_not_a_write_target():
     try:
         ctx = mf.upload_df(pd.DataFrame({"a": [1, 2]}), filename="guard")
         with pytest.raises(OperationError):
-            ctx.add("a", 1, target_col=MF_IDX)
+            ctx["_mf_idx"] = ctx.add("a", 1)
         with pytest.raises(OperationError):
             ctx.cumsum("a", target_col=MF_IDX)
         base = asyncio.run(mf._backend.fetchval(

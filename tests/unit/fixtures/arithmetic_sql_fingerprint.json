@@ -268,12 +268,12 @@
   "clickhouse": [
    [
     "exec",
-    "SELECT\"num_add__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_add__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "ALTERTABLE\"s\".\"t\"UPDATE\"num_add__2.5\"=\"num\"+(2.5)WHERE1SETTINGSmutations_sync=1",
+    "ALTERTABLE\"s\".\"t\"UPDATE\"num_add__2_5\"=\"num\"+(2.5)WHERE1SETTINGSmutations_sync=1",
     []
    ],
    [
@@ -285,12 +285,12 @@
   "duckdb": [
    [
     "exec",
-    "SELECT\"num_add__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_add__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "UPDATE\"s\".\"t\"SET\"num_add__2.5\"=\"num\"+(2.5)",
+    "UPDATE\"s\".\"t\"SET\"num_add__2_5\"=\"num\"+(2.5)",
     []
    ],
    [
@@ -302,12 +302,12 @@
   "postgres": [
    [
     "exec",
-    "SELECT\"num_add__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_add__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "UPDATE\"s\".\"t\"SET\"num_add__2.5\"=\"num\"+(2.5)",
+    "UPDATE\"s\".\"t\"SET\"num_add__2_5\"=\"num\"+(2.5)",
     []
    ],
    [
@@ -586,12 +586,12 @@
   "clickhouse": [
    [
     "exec",
-    "SELECT\"num_atan2__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_atan2__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "ALTERTABLE\"s\".\"t\"UPDATE\"num_atan2__2.5\"=atan2(\"num\",2.5)WHERE1SETTINGSmutations_sync=1",
+    "ALTERTABLE\"s\".\"t\"UPDATE\"num_atan2__2_5\"=atan2(\"num\",2.5)WHERE1SETTINGSmutations_sync=1",
     []
    ],
    [
@@ -603,12 +603,12 @@
   "duckdb": [
    [
     "exec",
-    "SELECT\"num_atan2__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_atan2__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "UPDATE\"s\".\"t\"SET\"num_atan2__2.5\"=ATAN2(\"num\",2.5)",
+    "UPDATE\"s\".\"t\"SET\"num_atan2__2_5\"=ATAN2(\"num\",2.5)",
     []
    ],
    [
@@ -620,12 +620,12 @@
   "postgres": [
    [
     "exec",
-    "SELECT\"num_atan2__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_atan2__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "UPDATE\"s\".\"t\"SET\"num_atan2__2.5\"=ATAN2(\"num\",2.5)",
+    "UPDATE\"s\".\"t\"SET\"num_atan2__2_5\"=ATAN2(\"num\",2.5)",
     []
    ],
    [
@@ -1010,12 +1010,12 @@
   "clickhouse": [
    [
     "exec",
-    "SELECT\"num_div__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_div__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "ALTERTABLE\"s\".\"t\"UPDATE\"num_div__2.5\"=\"num\"/NULLIF((2.5),0)WHERE1SETTINGSmutations_sync=1",
+    "ALTERTABLE\"s\".\"t\"UPDATE\"num_div__2_5\"=\"num\"/NULLIF((2.5),0)WHERE1SETTINGSmutations_sync=1",
     []
    ],
    [
@@ -1027,12 +1027,12 @@
   "duckdb": [
    [
     "exec",
-    "SELECT\"num_div__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_div__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "UPDATE\"s\".\"t\"SET\"num_div__2.5\"=\"num\"/NULLIF((2.5),0)",
+    "UPDATE\"s\".\"t\"SET\"num_div__2_5\"=\"num\"/NULLIF((2.5),0)",
     []
    ],
    [
@@ -1044,12 +1044,12 @@
   "postgres": [
    [
     "exec",
-    "SELECT\"num_div__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_div__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "UPDATE\"s\".\"t\"SET\"num_div__2.5\"=\"num\"/NULLIF((2.5),0)",
+    "UPDATE\"s\".\"t\"SET\"num_div__2_5\"=\"num\"/NULLIF((2.5),0)",
     []
    ],
    [
@@ -1593,12 +1593,12 @@
   "clickhouse": [
    [
     "exec",
-    "SELECT\"num_mod__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_mod__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "ALTERTABLE\"s\".\"t\"UPDATE\"num_mod__2.5\"=modulo(\"num\",2.5)WHERE1SETTINGSmutations_sync=1",
+    "ALTERTABLE\"s\".\"t\"UPDATE\"num_mod__2_5\"=modulo(\"num\",2.5)WHERE1SETTINGSmutations_sync=1",
     []
    ],
    [
@@ -1610,12 +1610,12 @@
   "duckdb": [
    [
     "exec",
-    "SELECT\"num_mod__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_mod__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "UPDATE\"s\".\"t\"SET\"num_mod__2.5\"=MOD(\"num\",2.5)",
+    "UPDATE\"s\".\"t\"SET\"num_mod__2_5\"=MOD(\"num\",2.5)",
     []
    ],
    [
@@ -1627,12 +1627,12 @@
   "postgres": [
    [
     "exec",
-    "SELECT\"num_mod__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_mod__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "UPDATE\"s\".\"t\"SET\"num_mod__2.5\"=MOD(\"num\",2.5)",
+    "UPDATE\"s\".\"t\"SET\"num_mod__2_5\"=MOD(\"num\",2.5)",
     []
    ],
    [
@@ -1752,12 +1752,12 @@
   "clickhouse": [
    [
     "exec",
-    "SELECT\"num_mul__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_mul__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "ALTERTABLE\"s\".\"t\"UPDATE\"num_mul__2.5\"=\"num\"*(2.5)WHERE1SETTINGSmutations_sync=1",
+    "ALTERTABLE\"s\".\"t\"UPDATE\"num_mul__2_5\"=\"num\"*(2.5)WHERE1SETTINGSmutations_sync=1",
     []
    ],
    [
@@ -1769,12 +1769,12 @@
   "duckdb": [
    [
     "exec",
-    "SELECT\"num_mul__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_mul__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "UPDATE\"s\".\"t\"SET\"num_mul__2.5\"=\"num\"*(2.5)",
+    "UPDATE\"s\".\"t\"SET\"num_mul__2_5\"=\"num\"*(2.5)",
     []
    ],
    [
@@ -1786,12 +1786,12 @@
   "postgres": [
    [
     "exec",
-    "SELECT\"num_mul__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_mul__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "UPDATE\"s\".\"t\"SET\"num_mul__2.5\"=\"num\"*(2.5)",
+    "UPDATE\"s\".\"t\"SET\"num_mul__2_5\"=\"num\"*(2.5)",
     []
    ],
    [
@@ -2289,12 +2289,12 @@
   "clickhouse": [
    [
     "exec",
-    "SELECT\"num_pow__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_pow__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "ALTERTABLE\"s\".\"t\"UPDATE\"num_pow__2.5\"=pow(\"num\",2.5)WHERE1SETTINGSmutations_sync=1",
+    "ALTERTABLE\"s\".\"t\"UPDATE\"num_pow__2_5\"=pow(\"num\",2.5)WHERE1SETTINGSmutations_sync=1",
     []
    ],
    [
@@ -2306,12 +2306,12 @@
   "duckdb": [
    [
     "exec",
-    "SELECT\"num_pow__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_pow__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "UPDATE\"s\".\"t\"SET\"num_pow__2.5\"=POWER(\"num\",2.5)",
+    "UPDATE\"s\".\"t\"SET\"num_pow__2_5\"=POWER(\"num\",2.5)",
     []
    ],
    [
@@ -2323,12 +2323,12 @@
   "postgres": [
    [
     "exec",
-    "SELECT\"num_pow__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_pow__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "UPDATE\"s\".\"t\"SET\"num_pow__2.5\"=POWER(\"num\",2.5)",
+    "UPDATE\"s\".\"t\"SET\"num_pow__2_5\"=POWER(\"num\",2.5)",
     []
    ],
    [
@@ -2766,12 +2766,12 @@
   "clickhouse": [
    [
     "exec",
-    "SELECT\"num_sub__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_sub__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "ALTERTABLE\"s\".\"t\"UPDATE\"num_sub__2.5\"=\"num\"-(2.5)WHERE1SETTINGSmutations_sync=1",
+    "ALTERTABLE\"s\".\"t\"UPDATE\"num_sub__2_5\"=\"num\"-(2.5)WHERE1SETTINGSmutations_sync=1",
     []
    ],
    [
@@ -2783,12 +2783,12 @@
   "duckdb": [
    [
     "exec",
-    "SELECT\"num_sub__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_sub__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "UPDATE\"s\".\"t\"SET\"num_sub__2.5\"=\"num\"-(2.5)",
+    "UPDATE\"s\".\"t\"SET\"num_sub__2_5\"=\"num\"-(2.5)",
     []
    ],
    [
@@ -2800,12 +2800,12 @@
   "postgres": [
    [
     "exec",
-    "SELECT\"num_sub__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_sub__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "UPDATE\"s\".\"t\"SET\"num_sub__2.5\"=\"num\"-(2.5)",
+    "UPDATE\"s\".\"t\"SET\"num_sub__2_5\"=\"num\"-(2.5)",
     []
    ],
    [
@@ -3137,12 +3137,12 @@
   "clickhouse": [
    [
     "exec",
-    "SELECT\"num_wavg__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_wavg__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "ALTERTABLE\"s\".\"t\"UPDATE\"num_wavg__2.5\"=((\"num\"*1)+(2.5*1))/NULLIF((1+1),0)WHERE1SETTINGSmutations_sync=1",
+    "ALTERTABLE\"s\".\"t\"UPDATE\"num_wavg__2_5\"=((\"num\"*1)+(2.5*1))/NULLIF((1+1),0)WHERE1SETTINGSmutations_sync=1",
     []
    ],
    [
@@ -3154,12 +3154,12 @@
   "duckdb": [
    [
     "exec",
-    "SELECT\"num_wavg__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_wavg__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "UPDATE\"s\".\"t\"SET\"num_wavg__2.5\"=((\"num\"*1)+(2.5*1))/NULLIF((1+1),0)",
+    "UPDATE\"s\".\"t\"SET\"num_wavg__2_5\"=((\"num\"*1)+(2.5*1))/NULLIF((1+1),0)",
     []
    ],
    [
@@ -3171,12 +3171,12 @@
   "postgres": [
    [
     "exec",
-    "SELECT\"num_wavg__2.5\"FROM\"s\".\"t\"LIMIT1",
+    "SELECT\"num_wavg__2_5\"FROM\"s\".\"t\"LIMIT1",
     []
    ],
    [
     "exec",
-    "UPDATE\"s\".\"t\"SET\"num_wavg__2.5\"=((\"num\"*1)+(2.5*1))/NULLIF((1+1),0)",
+    "UPDATE\"s\".\"t\"SET\"num_wavg__2_5\"=((\"num\"*1)+(2.5*1))/NULLIF((1+1),0)",
     []
    ],
    [
