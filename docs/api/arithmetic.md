@@ -15,7 +15,7 @@ an upload operation:
 
 ```python
 # ctx is defined in the Example Data setup
-result = ctx.add("salary", "bonus", "total_income")
+ctx["total_income"] = ctx.add("salary", "bonus")
 ```
 
 The same methods are also available from `ctx.arithmetic`.
@@ -34,49 +34,57 @@ Every arithmetic operation has synchronous and asynchronous forms:
 
 | Synchronous | Asynchronous | Purpose |
 | --- | --- | --- |
-| `add(col1, col2, target_col=None)` | `await aadd(...)` | Add two columns or scalar values |
-| `subtract(col1, col2, target_col=None)` | `await asubtract(...)` | Subtract second operand from first |
-| `sub(col1, col2, target_col=None)` | `await asub(...)` | Alias for subtract |
-| `mul(col1, col2, target_col=None)` | `await amul(...)` | Multiply two operands |
-| `div(col1, col2, target_col=None)` | `await adiv(...)` | Divide first operand by second |
-| `mod(col1, col2, target_col=None)` | `await amod(...)` | Modulo of first by second |
-| `pow(col1, col2, target_col=None)` | `await apow(...)` | First operand to power of second |
-| `abs(column, target_col=None)` | `await aabs(...)` | Absolute value |
-| `negate(column, target_col=None)` | `await anegate(...)` | Negate values |
-| `round(column, digits=0, target_col=None)` | `await around(...)` | Round to given digits |
-| `ceil(column, target_col=None)` | `await aceil(...)` | Ceiling |
-| `floor(column, target_col=None)` | `await afloor(...)` | Floor |
-| `truncate(column, digits=0, target_col=None)` | `await atruncate(...)` | Truncate to given digits |
-| `exp(column, target_col=None)` | `await aexp(...)` | Exponential transform |
-| `log(column, target_col=None)` | `await alog(...)` | Natural logarithm |
-| `log10(column, target_col=None)` | `await alog10(...)` | Base-10 logarithm |
-| `sqrt(column, target_col=None)` | `await asqrt(...)` | Square root |
-| `sin(column, target_col=None)` | `await asin(...)` | Sine |
-| `cos(column, target_col=None)` | `await acos(...)` | Cosine |
-| `tan(column, target_col=None)` | `await atan(...)` | Tangent |
-| `asin(column, target_col=None)` | `await aasin(...)` | Arcsine |
-| `acos(column, target_col=None)` | `await aacos(...)` | Arccosine |
-| `atan(column, target_col=None)` | `await aatan(...)` | Arctangent |
-| `atan2(col1, col2, target_col=None)` | `await aatan2(...)` | Two-argument arctangent |
-| `weighted_sum(col1, col2, weight1=1, weight2=1, target_col=None)` | `await aweighted_sum(...)` | Weighted sum of two operands |
-| `percentage_change(old_col, new_col, target_col=None)` | `await apercentage_change(...)` | Percentage change |
-| `normalize_range(column, target_col=None)` | `await anormalize_range(...)` | Min-max normalize |
+| `add(col1, col2)` | `await aadd(...)` | Add two columns or scalar values |
+| `subtract(col1, col2)` | `await asubtract(...)` | Subtract second operand from first |
+| `sub(col1, col2)` | `await asub(...)` | Alias for subtract |
+| `mul(col1, col2)` | `await amul(...)` | Multiply two operands |
+| `div(col1, col2)` | `await adiv(...)` | Divide first operand by second |
+| `mod(col1, col2)` | `await amod(...)` | Modulo of first by second |
+| `pow(col1, col2)` | `await apow(...)` | First operand to power of second |
+| `abs(column)` | `await aabs(...)` | Absolute value |
+| `negate(column)` | `await anegate(...)` | Negate values |
+| `round(column, digits=0)` | `await around(...)` | Round to given digits |
+| `ceil(column)` | `await aceil(...)` | Ceiling |
+| `floor(column)` | `await afloor(...)` | Floor |
+| `truncate(column, digits=0)` | `await atruncate(...)` | Truncate to given digits |
+| `exp(column)` | `await aexp(...)` | Exponential transform |
+| `log(column)` | `await alog(...)` | Natural logarithm |
+| `log10(column)` | `await alog10(...)` | Base-10 logarithm |
+| `sqrt(column)` | `await asqrt(...)` | Square root |
+| `sin(column)` | — | Sine (sync only) |
+| `cos(column)` | — | Cosine (sync only) |
+| `tan(column)` | — | Tangent (sync only) |
+| `asin(column)` | `await aasin(...)` | Arcsine |
+| `acos(column)` | `await aacos(...)` | Arccosine |
+| `atan(column)` | `await aatan(...)` | Arctangent |
+| `atan2(col1, col2)` | `await aatan2(...)` | Two-argument arctangent |
+| `weighted_sum(col1, col2, weight1=1, weight2=1)` | `await aweighted_sum(...)` | Weighted sum of two operands |
+| `percentage_change(old_col, new_col)` | `await apercentage_change(...)` | Percentage change |
+| `normalize_range(column)` | `await anormalize_range(...)` | Min-max normalize |
 
 Public methods return the resulting DataFrame directly. Invalid operations
 raise `OperationError`.
+
+The result column is auto-named unless you assign it. Use
+`ctx["name"] = ctx.add(...)` to choose the name, or call the operation without
+an assignment to keep the automatic name. See
+[Column Assignment](assignment.md) for the cache behavior.
 
 ## Usage Overview
 
 ```python
 # ctx is defined in the Example Data setup
 
-sample = ctx.add("salary", "bonus", "total_income")
+ctx["total_income"] = ctx.add("salary", "bonus")
 ```
 
 ```python
 # ctx is defined in the Example Data setup
 
-normalized_sample = await ctx.anormalize_range("salary", "normalized_salary")
+await ctx.aset(
+    "normalized_salary",
+    await ctx.anormalize_range("salary"),
+)
 ```
 
 ## Binary Operations
@@ -86,14 +94,14 @@ normalized_sample = await ctx.anormalize_range("salary", "normalized_salary")
 These methods combine two columns or a column with a scalar.
 
 ```python
-result = ctx.add("salary", "bonus", "total_income")
-result = ctx.mul("salary", 2, "double_salary")
-result = ctx.div("salary", "age", "salary_per_age")
+ctx["total_income"] = ctx.add("salary", "bonus")
+ctx["double_salary"] = ctx.mul("salary", 2)
+ctx["salary_per_age"] = ctx.div("salary", "age")
 ```
 
 ```python
-result = await ctx.asubtract("sales", "bonus", "net_sales")
-result = await ctx.amul("sales", "age", "sales_x_age")
+await ctx.aset("net_sales", await ctx.asubtract("sales", "bonus"))
+await ctx.aset("sales_x_age", await ctx.amul("sales", "age"))
 ```
 
 Parameters:
@@ -102,7 +110,6 @@ Parameters:
 | --- | --- | --- |
 | `col1` | `str`, `float`, or `int` | First operand (column name or scalar). |
 | `col2` | `str`, `float`, or `int` | Second operand (column name or scalar). |
-| `target_col` | `str` or `None` | Name for the result column. Auto-generated if omitted. |
 
 Numeric-looking text columns are automatically cast to numeric before the
 operation.
@@ -113,11 +120,11 @@ Modulo between two operands. Uses `MOD()` on PostgreSQL and DuckDB, `modulo()`
 on ClickHouse.
 
 ```python
-result = ctx.mod("salary", 1000, "salary_mod")
+ctx["salary_mod"] = ctx.mod("salary", 1000)
 ```
 
 ```python
-result = await ctx.amod("age", "8", "age_mod")
+await ctx.aset("age_mod", await ctx.amod("age", "8"))
 ```
 
 ### `pow`
@@ -126,11 +133,11 @@ Raises the first operand to the power of the second. Uses `POWER()` on
 PostgreSQL and DuckDB, `pow()` on ClickHouse.
 
 ```python
-result = ctx.pow("age", 2, "age_squared")
+ctx["age_squared"] = ctx.pow("age", 2)
 ```
 
 ```python
-result = await ctx.apow("sales", "3", "sales_cubed")
+await ctx.aset("sales_cubed", await ctx.apow("sales", "3"))
 ```
 
 ## Unary Operations
@@ -138,12 +145,12 @@ result = await ctx.apow("sales", "3", "sales_cubed")
 ### `abs`, `negate`
 
 ```python
-result = ctx.abs("score", "abs_score")
-result = ctx.negate("score", "neg_score")
+ctx["abs_score"] = ctx.abs("score")
+ctx["neg_score"] = ctx.negate("score")
 ```
 
 ```python
-result = await ctx.aabs("score", "abs_score")
+await ctx.aset("abs_score", await ctx.aabs("score"))
 ```
 
 ### `round`, `ceil`, `floor`, `truncate`
@@ -153,14 +160,14 @@ return the nearest integer. `truncate` truncates toward zero to the given
 number of digits.
 
 ```python
-result = ctx.round("score", 1, "rounded_score")
-result = ctx.ceil("score", "ceil_score")
-result = ctx.floor("score", "floor_score")
-result = ctx.truncate("score", 0, "truncated_score")
+ctx["rounded_score"] = ctx.round("score", 1)
+ctx["ceil_score"] = ctx.ceil("score")
+ctx["floor_score"] = ctx.floor("score")
+ctx["truncated_score"] = ctx.truncate("score", 0)
 ```
 
 ```python
-result = await ctx.around("sales", 0, "rounded_sales")
+await ctx.aset("rounded_sales", await ctx.around("sales", 0))
 ```
 
 Parameters:
@@ -169,7 +176,6 @@ Parameters:
 | --- | --- | --- |
 | `column` | `str` | Numeric column to transform. |
 | `digits` | `int` | Number of decimal places (for `round` and `truncate`). Defaults to 0. |
-| `target_col` | `str` or `None` | Name for the result column. |
 
 On PostgreSQL, `ROUND(double, integer)` does not exist — the column is cast to
 `NUMERIC` internally.
@@ -179,15 +185,15 @@ On PostgreSQL, `ROUND(double, integer)` does not exist — the column is cast to
 ### `exp`, `log`, `log10`, `sqrt`
 
 ```python
-result = ctx.exp("age", "exp_age")
-result = ctx.log("salary", "log_salary")
-result = ctx.log10("salary", "log10_salary")
-result = ctx.sqrt("age", "sqrt_age")
+ctx["exp_age"] = ctx.exp("age")
+ctx["log_salary"] = ctx.log("salary")
+ctx["log10_salary"] = ctx.log10("salary")
+ctx["sqrt_age"] = ctx.sqrt("age")
 ```
 
 ```python
-result = await ctx.aexp("age", "exp_age")
-result = await ctx.alog10("salary", "log10_salary")
+await ctx.aset("exp_age", await ctx.aexp("age"))
+await ctx.aset("log10_salary", await ctx.alog10("salary"))
 ```
 
 Natural logarithm uses `LN()` on PostgreSQL and DuckDB, `log()` on ClickHouse.
@@ -221,9 +227,9 @@ trig = pd.DataFrame({
 })
 trig_ctx = mf.DataFrame(trig, filename="trig")
 
-result = trig_ctx.sin("angle", "sin_angle")
-result = trig_ctx.cos("angle", "cos_angle")
-result = trig_ctx.tan("angle", "tan_angle")
+trig_ctx["sin_angle"] = trig_ctx.sin("angle")
+trig_ctx["cos_angle"] = trig_ctx.cos("angle")
+trig_ctx["tan_angle"] = trig_ctx.tan("angle")
 ```
 
 ### `asin`, `acos`, `atan`
@@ -231,9 +237,9 @@ result = trig_ctx.tan("angle", "tan_angle")
 Inverse trigonometric functions.
 
 ```python
-result = trig_ctx.asin("ratio", "angle_rad")
-result = trig_ctx.acos("ratio", "angle_rad")
-result = trig_ctx.atan("ratio", "angle_rad")
+trig_ctx["angle_asin"] = trig_ctx.asin("ratio")
+trig_ctx["angle_acos"] = trig_ctx.acos("ratio")
+trig_ctx["angle_atan"] = trig_ctx.atan("ratio")
 ```
 
 ### `atan2`
@@ -241,11 +247,11 @@ result = trig_ctx.atan("ratio", "angle_rad")
 Two-argument arctangent of `col1 / col2`.
 
 ```python
-result = trig_ctx.atan2("y", "x", "angle")
+trig_ctx["atan2_angle"] = trig_ctx.atan2("y", "x")
 ```
 
 ```python
-result = await trig_ctx.aatan2("y", "x", "theta")
+await trig_ctx.aset("theta", await trig_ctx.aatan2("y", "x"))
 ```
 
 ## Complex Operations
@@ -255,11 +261,14 @@ result = await trig_ctx.aatan2("y", "x", "theta")
 Computes `(col1 * weight1 + col2 * weight2) / (weight1 + weight2)`.
 
 ```python
-result = ctx.weighted_sum("salary", "bonus", 0.7, 0.3, "weighted")
+ctx["weighted"] = ctx.weighted_sum("salary", "bonus", 0.7, 0.3)
 ```
 
 ```python
-result = await ctx.aweighted_sum("salary", "bonus", 0.5, 0.5, "weighted_avg")
+await ctx.aset(
+    "weighted_avg",
+    await ctx.aweighted_sum("salary", "bonus", 0.5, 0.5),
+)
 ```
 
 ### `percentage_change`
@@ -267,11 +276,11 @@ result = await ctx.aweighted_sum("salary", "bonus", 0.5, 0.5, "weighted_avg")
 Computes `((new - old) / |old|) * 100`.
 
 ```python
-result = ctx.percentage_change("salary", "bonus", "pct_change")
+ctx["pct_change"] = ctx.percentage_change("salary", "bonus")
 ```
 
 ```python
-result = await ctx.apercentage_change("salary", "bonus", "pct_change")
+await ctx.aset("pct_change", await ctx.apercentage_change("salary", "bonus"))
 ```
 
 ### `normalize_range`
@@ -279,28 +288,32 @@ result = await ctx.apercentage_change("salary", "bonus", "pct_change")
 Applies min-max normalization: `(value - min) / (max - min)`.
 
 ```python
-result = ctx.normalize_range("salary", "normalized_salary")
+ctx["normalized_salary"] = ctx.normalize_range("salary")
 ```
 
 ```python
-result = await ctx.anormalize_range("age", "scaled_age")
+await ctx.aset("scaled_age", await ctx.anormalize_range("age"))
 ```
 
 ## Return Values and Errors
 
-Public arithmetic methods return the resulting DataFrame directly. Generated
-table names and expression metadata remain internal to cache and AI layers.
-Invalid operations raise `OperationError`.
+Public arithmetic methods return a preview DataFrame directly. The assignment
+form `ctx["name"] = ctx.add(...)` returns `None` and raises `OperationError` on
+failure. Generated table names and expression metadata remain internal to the
+cache and AI layers.
 
-## Generated Tables
+## Generated Columns
 
-Every arithmetic operation is non-destructive to the source upload table. Each
-operation:
+Arithmetic is non-destructive to the source columns. Each operation:
 
-1. Clones the source table into a new cache table.
-2. Adds a result column (e.g. `total_income`, `log_salary`, `sin_angle`).
-3. Populates the result column using a SQL `UPDATE`.
-4. Returns the sample DataFrame directly; table metadata remains internal.
+1. Adds a result column to the active source table (auto-named, or the assigned
+   name through `ctx["name"] = ...`).
+2. Populates the result column using a SQL `UPDATE`.
+3. Returns a preview DataFrame; table metadata remains internal.
+
+Without an assignment the existing automatic name is used (for example
+`salary_add_bonus`). See [Column Assignment](assignment.md) for naming and cache
+behavior.
 
 ## Backend Behavior
 

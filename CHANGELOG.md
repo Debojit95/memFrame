@@ -26,6 +26,16 @@ to [Semantic Versioning](https://semver.org/).
   are assignable; `to_numeric` converts in place and the table/mask operations
   are not.
 
+### Changed
+- **Arithmetic APIs**: `target_col` was removed from every arithmetic method.
+  Name the result with `ctx["name"] = ctx.add(...)` (or another arithmetic
+  operation); without an assignment the existing automatic name is used.
+  `sin`, `cos`, and `tan` remain sync-only because the `a` prefix collides with
+  the inverse functions.
+- **Automatic arithmetic names**: float scalar operands are normalized to
+  valid identifiers (for example `score_add__1_5` instead of a dotted name),
+  matching the column actually created.
+
 ## [0.18.0] - 2026-11-24
 
 ### Fixed
