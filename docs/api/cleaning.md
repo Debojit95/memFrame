@@ -75,6 +75,37 @@ Most cleaning methods materialize a new operation table internally. The public
 return value is the sample DataFrame; table metadata remains available to the
 cache and AI execution layers.
 
+## Column Assignment
+
+Cleaning operations that generate exactly one column can be named with the
+assignment syntax. The operation runs under its automatic name, then the
+generated column is adopted as the assigned name:
+
+```python
+ctx["filled"]  = ctx.fillna("score", method="mean")
+ctx["mapped"]  = ctx.map_values("region", {"North": "N", "South": "S"})
+ctx["trimmed"] = ctx.clip("amount", lower=0, upper=1000)
+```
+
+Assignable single-column cleaning operations:
+
+`fillna`, `interpolate`, `replace` with a single column, `clip`,
+`drop_outliers`, `map_values`, `filter_valid`, `compress_rare`, `fix_dates`,
+and `clip_dates`.
+
+Not assignable:
+
+- `to_numeric` converts the source column in place; it does not generate a new
+  column.
+- `dropna`, `drop`, `drop_duplicates`, `isna`, `notna`, and `duplicated` are
+  table/row operations.
+- `replace` with several columns or `column=None` generates multiple columns;
+  the assignment is rejected and the generated columns are removed.
+
+Without an assignment the existing automatic names are used (for example
+`cleaned_score_mean`). See [Column Assignment](assignment.md) for the cache
+retargeting rules and the async `aset` form.
+
 ## Missing Values
 
 ### `fillna`
@@ -281,7 +312,9 @@ result = await ctx.adrop_outliers(column="sales", z_thresh=2.5)
 `to_numeric` converts a text-like column to a numeric type **in place**,
 stripping non-numeric characters from its values. The target column type
 (integer, float, or decimal) is auto-detected from a sample of the cleaned
-values. Invalid or empty numeric tokens become `NULL`.
+values. Invalid or empty numeric tokens become `NULL`. Because it rewrites the
+source column rather than creating one, it cannot be used with column
+assignment.
 
 This example uses a small text column:
 

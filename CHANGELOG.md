@@ -20,7 +20,11 @@ to [Semantic Versioning](https://semver.org/).
   renames the auto column and retargets the operation's cache entry; assigning
   the same operation to another name copies the cached column and creates a new
   cache entry. Multi-column and table-level operations cannot be assigned.
-  Async code uses `await ctx.aset(...)`.
+  Async code uses `await ctx.aset(...)`. Single-column cleaning outputs
+  (`fillna`, `interpolate`, single-column `replace`, `clip`, `drop_outliers`,
+  `map_values`, `filter_valid`, `compress_rare`, `fix_dates`, `clip_dates`)
+  are assignable; `to_numeric` converts in place and the table/mask operations
+  are not.
 
 ## [0.18.0] - 2026-11-24
 
