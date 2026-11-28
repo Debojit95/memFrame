@@ -86,7 +86,7 @@ Every datetime operation has synchronous and asynchronous forms:
 | `normalize(column)` | `await anormalize(...)` | Normalize to midnight |
 | `day_name(column)` | `await aday_name(...)` | Weekday name (`Monday`…) |
 | `month_name(column)` | `await amonth_name(...)` | Month name (`January`…) |
-| `diff(col1, col2, unit="day", target_col=None)` | `await adiff(...)` | `col2 - col1` in a unit |
+| `diff(col1, col2, unit="day")` | `await adiff(...)` | `col2 - col1` in a unit |
 | `to_datetime(column, format=None, errors="raise", unit=None, tz=None)` | `await ato_datetime(...)` | Convert column to datetime |
 | `between(column, start, end)` | `await abetween(...)` | Keep rows in range (inclusive) |
 | `before(column, value)` | `await abefore(...)` | Keep rows strictly before value |
@@ -95,7 +95,7 @@ Every datetime operation has synchronous and asynchronous forms:
 | `select_month(column, values)` | `await aselect_month(...)` | Keep rows whose month is in values |
 | `resample(column, freq, agg="count", value_columns=None, group_by=None, label="left", closed="left")` | `await aresample(...)` | Bucket datetimes and aggregate |
 | `asfreq(column, freq, method=None)` | `await aasfreq(...)` | Reindex to a regular frequency |
-| `add_offset(column, years=0, quarters=0, months=0, weeks=0, days=0, business_day=False, target_col=None)` | `await aadd_offset(...)` | Calendar-aware offset |
+| `add_offset(column, years=0, quarters=0, months=0, weeks=0, days=0, business_day=False)` | `await aadd_offset(...)` | Calendar-aware offset |
 
 Public methods return the resulting DataFrame directly, capped by the
 `preview_rows` setting (full frame by default). The generated column still covers
@@ -507,16 +507,18 @@ on ClickHouse. Ideal for group-by analytics (`day_name` → weekday volumes).
 ### `diff`
 
 Two-column duration: `col2 - col1` expressed in `unit`, as a
-`DOUBLE PRECISION` column (`dt_<col1>_<col2>_diff_<unit>`, or `target_col`):
+`DOUBLE PRECISION` column (`dt_<col1>_<col2>_diff_<unit>`):
 
 ```python
-result = ctx.dt.diff("date", "event_time")                    # days
-result = ctx.dt.diff("date", "event_time", unit="hour")
-result = ctx.dt.diff("date", "event_time", unit="hour", target_col="hours")
+ctx["gap_days"] = ctx.dt.diff("date", "event_time")       # days
+ctx["gap_hours"] = ctx.dt.diff("date", "event_time", unit="hour")
 ```
 
 ```python
-result = await ctx.dt.adiff("date", "event_time", unit="minute")
+await ctx.aset(
+    "gap_minutes",
+    await ctx.dt.adiff("date", "event_time", unit="minute"),
+)
 ```
 
 Parameters:
@@ -526,7 +528,6 @@ Parameters:
 | `col1` | `str` | Start datetime column. |
 | `col2` | `str` | End datetime column. |
 | `unit` | `str` | `millisecond`, `second`, `minute`, `hour`, `day`, `week`, `month`, `quarter`, `year`. Defaults to `"day"`. |
-| `target_col` | `str` or `None` | Name for the result column. |
 
 DuckDB/PostgreSQL divide `EXTRACT(EPOCH ...)` by a per-unit divisor;
 ClickHouse uses native `dateDiff`. Calendar months/quarters/years use
@@ -685,13 +686,16 @@ as an actual payload.
 Calendar-aware addition — months stay months (unlike `add("30 day")`):
 
 ```python
-next_month = ctx.dt.add_offset("event_time", months=1)
-combo = ctx.dt.add_offset("event_time", years=1, quarters=1, weeks=1, days=2)
-biz = ctx.dt.add_offset("event_time", days=5, business_day=True)
+ctx["next_month"] = ctx.dt.add_offset("event_time", months=1)
+ctx["combo"] = ctx.dt.add_offset("event_time", years=1, quarters=1, weeks=1, days=2)
+ctx["biz"] = ctx.dt.add_offset("event_time", days=5, business_day=True)
 ```
 
 ```python
-next_month = await ctx.dt.aadd_offset("event_time", months=1)
+await ctx.aset(
+    "next_month",
+    await ctx.dt.aadd_offset("event_time", months=1),
+)
 ```
 
 Parameters:
@@ -701,7 +705,6 @@ Parameters:
 | `column` | `str` | Datetime column. |
 | `years` / `quarters` / `months` / `weeks` / `days` | `int` | Calendar units to add (negative allowed). Quarters expand to months. |
 | `business_day` | `bool` | Count `days` as Mon–Fri business days (pandas `BDay` semantics). Combines only with `days`. |
-| `target_col` | `str` or `None` | Name for the result column (`dt_<column>_offset` default). |
 
 `INTERVAL` chains on DuckDB/PostgreSQL, `addYears/addQuarters/addMonths/addWeeks/addDays`
 nesting on ClickHouse. `business_day` uses closed-form weekday arithmetic

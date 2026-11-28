@@ -61,7 +61,7 @@ Every stats operation has synchronous and asynchronous forms:
 | `corr(columns=None)` | `await acorr(...)` | Numeric correlation matrix |
 | `cov(columns=None)` | `await acov(...)` | Numeric covariance matrix |
 | `proportions(column=None)` | `await aproportions(...)` | Category proportions |
-| `datetime_diff(column, target_col=None, new_table=None)` | `await adatetime_diff(...)` | Adds a `{column}__diff_seconds` column to the source and returns a two-column result/cache table |
+| `datetime_diff(column, new_table=None)` | `await adatetime_diff(...)` | Adds a `{column}__diff_seconds` column to the source and returns a two-column result/cache table |
 | `time_delta_stats(column)` | `await atime_delta_stats(...)` | Summary stats over datetime deltas |
 | `event_rate(column, unit="day")` | `await aevent_rate(...)` | Event rate per time unit |
 | `time_unit_counts(column, unit="day")` | `await atime_unit_counts(...)` | Counts grouped by a datetime part |
@@ -427,19 +427,21 @@ row). If the target column already exists (for example after clearing the
 cache), the diff is not recalculated.
 
 ```python
-result = ctx.datetime_diff(column="event_time")
+ctx["gap"] = ctx.datetime_diff(column="event_time")
 ```
 
 ```python
-result = await ctx.adatetime_diff(column="event_time")
+await ctx.aset("gap", await ctx.adatetime_diff(column="event_time"))
 ```
+
+Without an assignment the diff column is named `{column}__diff_seconds`.
+See [Column Assignment](assignment.md).
 
 Parameters:
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `column` | `str` | Datetime column to analyze. |
-| `target_col` | `str` or `None` | Name for the diff column. Defaults to `{column}__diff_seconds`. |
 | `new_table` | `str` or `None` | Name for the result table; a cache table is created when omitted. |
 
 The method returns a DataFrame (the result table) containing the new diff column.

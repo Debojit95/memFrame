@@ -37,6 +37,11 @@ to [Semantic Versioning](https://semver.org/).
   `ctx["name"] = ctx.cumsum(...)` or
   `ctx["name"] = ctx.groupby(...).cumsum(...)`; without an assignment the
   automatic `cum_<column>_<op>[_by_<groups>]` name is used.
+- **Datetime and stats APIs**: `target_col` was removed from `dt.diff`,
+  `dt.add_offset`, and `stats.datetime_diff`. Name the result with
+  `ctx["name"] = ctx.dt.diff(...)`, `ctx["name"] = ctx.dt.add_offset(...)`, or
+  `ctx["name"] = ctx.datetime_diff(...)`; without an assignment the automatic
+  name is used.
 - **Automatic arithmetic names**: float scalar operands are normalized to
   valid identifiers (for example `score_add__1_5` instead of a dotted name),
   matching the column actually created.
