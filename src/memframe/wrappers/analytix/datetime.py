@@ -419,10 +419,9 @@ class DateTimeWrapper(DateTimeOrchestrator):
         col1: str,
         col2: str,
         unit: str = "day",
-        target_col: str = None,
     ) -> Dict[str, Any]:
         """Asynchronously compute col2 - col1 in the given unit."""
-        return await super().diff(col1, col2, unit, target_col)
+        return await super().diff(col1, col2, unit)
 
     @async_to_sync
     async def diff(
@@ -430,10 +429,9 @@ class DateTimeWrapper(DateTimeOrchestrator):
         col1: str,
         col2: str,
         unit: str = "day",
-        target_col: str = None,
     ) -> Dict[str, Any]:
         """Synchronously compute col2 - col1 in the given unit."""
-        return await self.adiff(col1, col2, unit, target_col)
+        return await self.adiff(col1, col2, unit)
 
     async def ato_datetime(
         self,
@@ -564,11 +562,10 @@ class DateTimeWrapper(DateTimeOrchestrator):
         weeks: int = 0,
         days: int = 0,
         business_day: bool = False,
-        target_col: str = None,
     ) -> Dict[str, Any]:
         """Asynchronously add a calendar-aware offset to datetimes."""
         return await super().add_offset(column, years, quarters, months, weeks,
-                                        days, business_day, target_col)
+                                        days, business_day)
 
     @async_to_sync
     async def add_offset(
@@ -580,8 +577,7 @@ class DateTimeWrapper(DateTimeOrchestrator):
         weeks: int = 0,
         days: int = 0,
         business_day: bool = False,
-        target_col: str = None,
     ) -> Dict[str, Any]:
         """Synchronously add a calendar-aware offset to datetimes."""
         return await self.aadd_offset(column, years, quarters, months, weeks,
-                                      days, business_day, target_col)
+                                      days, business_day)

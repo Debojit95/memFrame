@@ -30,6 +30,32 @@ def stats_context():
         asyncio.run(memframe.aclose())
 
 
+def test_datetime_diff_assignment_uses_target_name():
+    memframe = MemFrame(
+        connection_type="local",
+        connection_params={"db_path": ":memory:"},
+    )
+    asyncio.run(memframe.aconnect())
+    try:
+        ctx = memframe.upload_df(
+            pd.DataFrame(
+                {
+                    "ts": pd.to_datetime(
+                        ["2024-01-01", "2024-01-02", "2024-01-04"]
+                    )
+                }
+            ),
+            filename="stats_diff_assignment",
+        )
+        ctx["gap"] = ctx.datetime_diff("ts")
+        frame = ctx.head(10)
+
+        assert "gap" in frame.columns
+        assert "ts__diff_seconds" not in frame.columns
+    finally:
+        asyncio.run(memframe.aclose())
+
+
 def test_stats_scalar_result_uses_common_envelope(stats_context):
     response = StatsWrapper(stats_context).mean("value")
 

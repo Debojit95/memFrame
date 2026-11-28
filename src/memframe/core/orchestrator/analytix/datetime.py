@@ -285,12 +285,10 @@ class DateTimeOrchestrator:
         return await ops.month_name(table, schema, column)
 
     @record_call(deep_cache=True)
-    async def diff(self, col1: str, col2: str, unit: str = "day",
-                   target_col: str = None) -> Dict[str, Any]:
+    async def diff(self, col1: str, col2: str, unit: str = "day") -> Dict[str, Any]:
         ops = await self._ensure_ops()
         table, schema = await self._get_context()
-        return await ops.diff(table, schema, col1, col2, unit,
-                              target_col=target_col)
+        return await ops.diff(table, schema, col1, col2, unit)
 
     @record_call(deep_cache=True)
     async def to_datetime(self, column: str, format: str = None,
@@ -375,8 +373,7 @@ class DateTimeOrchestrator:
     @record_call(deep_cache=True)
     async def add_offset(self, column: str, years: int = 0, quarters: int = 0,
                          months: int = 0, weeks: int = 0, days: int = 0,
-                         business_day: bool = False,
-                         target_col: str = None) -> Dict[str, Any]:
+                         business_day: bool = False) -> Dict[str, Any]:
         ops = await self._ensure_ops()
         table, schema = await self._get_context()
         coerced = {}
@@ -388,7 +385,7 @@ class DateTimeOrchestrator:
             coerced[name] = ivalue
         if not isinstance(business_day, bool):
             return fail(f"business_day must be a bool, got {business_day!r}")
-        return await ops.add_offset(table, schema, column, target_col=target_col,
+        return await ops.add_offset(table, schema, column,
                                     business_day=business_day, **coerced)
 
 

@@ -157,7 +157,6 @@ class DateTimeWrapper(DateTimeOrchestrator):
         col1: str,
         col2: str,
         unit: str = "day",
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     def diff(
@@ -165,7 +164,6 @@ class DateTimeWrapper(DateTimeOrchestrator):
         col1: str,
         col2: str,
         unit: str = "day",
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     async def ato_datetime(
@@ -246,7 +244,6 @@ class DateTimeWrapper(DateTimeOrchestrator):
         weeks: int = 0,
         days: int = 0,
         business_day: bool = False,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     def add_offset(
@@ -258,5 +255,4 @@ class DateTimeWrapper(DateTimeOrchestrator):
         weeks: int = 0,
         days: int = 0,
         business_day: bool = False,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...

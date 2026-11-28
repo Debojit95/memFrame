@@ -341,14 +341,14 @@ class StatsWrapper(StatsOrchestrator):
     # Datetime
     # ------------------------------------------------------------------
 
-    async def adatetime_diff(self, column: str, target_col: str = None, new_table: str = None) -> Dict[str, Any]:
+    async def adatetime_diff(self, column: str, new_table: str = None) -> Dict[str, Any]:
         """Asynchronously compute consecutive datetime differences."""
-        return await super().datetime_diff(column, target_col=target_col, new_table=new_table)
+        return await super().datetime_diff(column, new_table=new_table)
 
     @async_to_sync
-    async def datetime_diff(self, column: str, target_col: str = None, new_table: str = None) -> Dict[str, Any]:
+    async def datetime_diff(self, column: str, new_table: str = None) -> Dict[str, Any]:
         """Synchronously compute consecutive datetime differences."""
-        return await self.adatetime_diff(column, target_col=target_col, new_table=new_table)
+        return await self.adatetime_diff(column, new_table=new_table)
 
     async def atime_delta_stats(self, column: str) -> Dict[str, Any]:
         """Asynchronously compute statistics over datetime deltas."""

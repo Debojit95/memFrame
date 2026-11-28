@@ -209,11 +209,19 @@ def test_datetime_diff_days(datetime_context):
     assert response["result"]["dt_ts_ts2_diff_day"].tolist() == [5.0, 5.0, 5.0]
 
 
-def test_datetime_diff_hours_with_target_col(datetime_context):
-    response = DateTimeWrapper(datetime_context).diff("ts", "ts2", unit="hour", target_col="h")
+def test_datetime_diff_hours(datetime_context):
+    response = DateTimeWrapper(datetime_context).diff("ts", "ts2", unit="hour")
     assert response["is_error"] is False
-    assert response["generated_cols"] == ["h"]
-    assert response["result"]["h"].tolist() == [120.0, 120.0, 120.0]
+    assert response["generated_cols"] == ["dt_ts_ts2_diff_hour"]
+    assert response["result"]["dt_ts_ts2_diff_hour"].tolist() == [120.0, 120.0, 120.0]
+
+
+def test_datetime_diff_assignment_uses_target_name(datetime_context):
+    datetime_context["h"] = datetime_context.dt.diff("ts", "ts2", unit="hour")
+    frame = datetime_context.head(10)
+
+    assert frame["h"].tolist() == [120.0, 120.0, 120.0]
+    assert "dt_ts_ts2_diff_hour" not in frame.columns
 
 
 def test_datetime_diff_bad_unit(datetime_context):

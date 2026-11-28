@@ -602,13 +602,13 @@ class StatsOrchestrator:
 
     # ── datetime-specific methods ──────────────────────────────────────
     @record_call(deep_cache=True)
-    async def datetime_diff(self, column: str, target_col: str = None, new_table: str = None) -> Dict[str, Any]:
+    async def datetime_diff(self, column: str, new_table: str = None) -> Dict[str, Any]:
         ops = await self._ensure_ops()
         table, schema = await self._get_context()
         return await ops.datetime_diff(
             table, schema, column,
             backend=self._memframe._backend, data_id=self._data_id,
-            new_table=new_table, target_col=target_col,
+            new_table=new_table,
         )
 
     @record_call(deep_cache=True)

@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pandas as pd
-import numpy as np
 import pytest
 
 import matplotlib.pyplot as plt
@@ -1272,16 +1271,17 @@ class TestDateTimeOperations:
             backend=backend_config["connection_type"],
         )
 
-    def test_diff_hours_target_col(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.dt.diff("ts", "ts2", unit="hour", target_col="gap_h")
+    def test_diff_hours_assignment(self, uploaded_ctx, sample_df, backend_config):
+        uploaded_ctx["gap_h"] = uploaded_ctx.dt.diff("ts", "ts2", unit="hour")
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "gap_h")
         expected = sample_df.copy()
         expected["gap_h"] = (expected["ts2"] - expected["ts"]).dt.total_seconds() / 3600
         assert_series_equal_loose(res_df[out_col], expected["gap_h"])
         self._record_result(
-            test_name="diff_hours_target_col",
-            method_call='uploaded_ctx.dt.diff("ts", "ts2", unit="hour", target_col="gap_h")',
+            test_name="diff_hours_assignment",
+            method_call='uploaded_ctx["gap_h"] = uploaded_ctx.dt.diff("ts", "ts2", unit="hour")',
             pandas_call='(df["ts2"] - df["ts"]).dt.total_seconds() / 3600',
             original_df=sample_df,
             memframe_df=res_df,
@@ -1626,18 +1626,19 @@ class TestDateTimeOperations:
             backend=backend_config["connection_type"],
         )
 
-    def test_add_offset_combo_target_col(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.dt.add_offset(
-            "ts", years=1, quarters=1, target_col="future"
+    def test_add_offset_combo_assignment(self, uploaded_ctx, sample_df, backend_config):
+        uploaded_ctx["future"] = uploaded_ctx.dt.add_offset(
+            "ts", years=1, quarters=1
         )
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "future")
         expected = sample_df.copy()
         expected["future"] = expected["ts"] + pd.DateOffset(years=1, months=3)
         assert_series_equal_loose(res_df[out_col], expected["future"], as_datetime=True)
         self._record_result(
-            test_name="add_offset_combo_target_col",
-            method_call='uploaded_ctx.dt.add_offset("ts", years=1, quarters=1, target_col="future")',
+            test_name="add_offset_combo_assignment",
+            method_call='uploaded_ctx["future"] = uploaded_ctx.dt.add_offset("ts", years=1, quarters=1)',
             pandas_call='df["ts"] + pd.DateOffset(years=1, months=3)',
             original_df=sample_df,
             memframe_df=res_df,
