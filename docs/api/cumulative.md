@@ -40,44 +40,46 @@ The lower-level files are implementation details:
 ## Public API
 
 Every cumulative operation has synchronous and asynchronous forms. All take
-`(column, order_col=None, target_col=None)`:
+`(column, order_col=None)`:
 
 | Synchronous | Asynchronous | Purpose |
 | --- | --- | --- |
-| `cumsum(column, order_col=None, target_col=None)` | `await acumsum(...)` | Running sum |
-| `cumprod(column, order_col=None, target_col=None)` | `await acumprod(...)` | Running product |
-| `cummax(column, order_col=None, target_col=None)` | `await acummax(...)` | Running maximum |
-| `cummin(column, order_col=None, target_col=None)` | `await acummin(...)` | Running minimum |
-| `cummean(column, order_col=None, target_col=None)` | `await acummean(...)` | Running mean |
-| `cumcount(column, order_col=None, target_col=None)` | `await acumcount(...)` | Running non-null count |
-| `cumstd(column, order_col=None, target_col=None)` | `await acumstd(...)` | Running population stddev |
-| `cumvar(column, order_col=None, target_col=None)` | `await acumvar(...)` | Running population variance |
+| `cumsum(column, order_col=None)` | `await acumsum(...)` | Running sum |
+| `cumprod(column, order_col=None)` | `await acumprod(...)` | Running product |
+| `cummax(column, order_col=None)` | `await acummax(...)` | Running maximum |
+| `cummin(column, order_col=None)` | `await acummin(...)` | Running minimum |
+| `cummean(column, order_col=None)` | `await acummean(...)` | Running mean |
+| `cumcount(column, order_col=None)` | `await acumcount(...)` | Running non-null count |
+| `cumstd(column, order_col=None)` | `await acumstd(...)` | Running population stddev |
+| `cumvar(column, order_col=None)` | `await acumvar(...)` | Running population variance |
 
 Public methods return the resulting DataFrame directly. Invalid operations
-raise `OperationError`.
+raise `OperationError`. Name the result with
+`ctx["name"] = ctx.cumsum(...)`; without an assignment the automatic name
+`cum_<column>_<op>` is used. See [Column Assignment](assignment.md).
 
 ## Usage Overview
 
 ```python
 # ctx is defined in the Example Data setup
 
-sample = ctx.cumsum("sales", order_col="date")
-sample = ctx.cummean("score", target_col="running_avg")
+ctx["ytd"] = ctx.cumsum("sales", order_col="date")
+ctx["running_avg"] = ctx.cummean("score")
 sample = ctx.cumcount("id")
 ```
 
 ```python
 # ctx is defined in the Example Data setup
 
-sample = await ctx.acumsum("sales", order_col="date")
-sample = await ctx.acummean("score", target_col="running_avg")
+await ctx.aset("ytd", await ctx.acumsum("sales", order_col="date"))
+await ctx.aset("running_avg", await ctx.acummean("score"))
 ```
 
 `order_col` is optional — omit it to use physical row order:
 
 ```python
-sample = ctx.cumsum("sales")
-sample = ctx.cummean("score")
+ctx["ytd"] = ctx.cumsum("sales")
+ctx["running_avg"] = ctx.cummean("score")
 sample = ctx.cumcount("id")
 ```
 
@@ -87,7 +89,6 @@ sample = ctx.cumcount("id")
 | --- | --- | --- |
 | `column` | `str` | Numeric column to accumulate. |
 | `order_col` | `str`, `list[str]`, or `None` | Row ordering for the window. `None` (default) uses physical row order. A list orders by multiple columns. |
-| `target_col` | `str` or `None` | Name for the result column. Auto-generated as `cum_<column>_<op>` if omitted (e.g. `cum_sales_sum`). |
 
 `order_col` accepts a single column or a list:
 
@@ -113,7 +114,7 @@ result = ctx.cumsum("sales", order_col="date")
 ```
 
 ```python
-result = await ctx.acumsum("sales", order_col="date", target_col="ytd")
+await ctx.aset("ytd", await ctx.acumsum("sales", order_col="date"))
 ```
 
 Example `x=[1.0, 2.0, 3.0]` → `cum_x_sum=[1.0, 3.0, 6.0]`.
@@ -157,11 +158,11 @@ result = await ctx.acummin("sales", order_col="date")
 Running mean via `AVG(col)`.
 
 ```python
-result = ctx.cummean("score", target_col="running_avg")
+ctx["running_avg"] = ctx.cummean("score")
 ```
 
 ```python
-result = await ctx.acummean("score", target_col="running_avg")
+await ctx.aset("running_avg", await ctx.acummean("score"))
 ```
 
 `NULL` values are ignored by the aggregation but still occupy a row, so a

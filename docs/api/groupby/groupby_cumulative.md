@@ -29,7 +29,7 @@ result = await ctx.groupby("region").acumsum("sales", order_col="date")
 
 !!! note
     A flat `ctx.cumsum(...)` resolves to the ungrouped
-    `CumulativeWrapper.cumsum(column, order_col, target_col)` (it is
+    `CumulativeWrapper.cumsum(column, order_col)` (it is
     registered first and takes no group columns). The grouped form above
     is only reachable through the `groupby(...)` builder or
     `GroupByCumulativeWrapper` directly — the same arrangement as
@@ -51,38 +51,44 @@ The lower-level files are implementation details:
 ## Public API
 
 Each operation has a synchronous and asynchronous form. All take
-`(column, order_col=None, target_col=None)`:
+`(column, order_col=None)`:
 
 | Synchronous | Asynchronous | Purpose |
 | --- | --- | --- |
-| `cumsum(column, order_col=None, target_col=None)` | `await acumsum(...)` | Group-wise running sum |
-| `cumprod(column, order_col=None, target_col=None)` | `await acumprod(...)` | Group-wise running product |
-| `cummax(column, order_col=None, target_col=None)` | `await acummax(...)` | Group-wise running maximum |
-| `cummin(column, order_col=None, target_col=None)` | `await acummin(...)` | Group-wise running minimum |
-| `cummean(column, order_col=None, target_col=None)` | `await acummean(...)` | Group-wise running mean |
-| `cumcount(column, order_col=None, target_col=None)` | `await acumcount(...)` | Group-wise running non-null count |
-| `cumstd(column, order_col=None, target_col=None)` | `await acumstd(...)` | Group-wise running population stddev |
-| `cumvar(column, order_col=None, target_col=None)` | `await acumvar(...)` | Group-wise running population variance |
+| `cumsum(column, order_col=None)` | `await acumsum(...)` | Group-wise running sum |
+| `cumprod(column, order_col=None)` | `await acumprod(...)` | Group-wise running product |
+| `cummax(column, order_col=None)` | `await acummax(...)` | Group-wise running maximum |
+| `cummin(column, order_col=None)` | `await acummin(...)` | Group-wise running minimum |
+| `cummean(column, order_col=None)` | `await acummean(...)` | Group-wise running mean |
+| `cumcount(column, order_col=None)` | `await acumcount(...)` | Group-wise running non-null count |
+| `cumstd(column, order_col=None)` | `await acumstd(...)` | Group-wise running population stddev |
+| `cumvar(column, order_col=None)` | `await acumvar(...)` | Group-wise running population variance |
 
 Public builder methods return the raw operation envelope (see Return
-Values below). Invalid operations surface `is_error` envelopes (or raise
-`OperationError` once unwrapped via a `ContextManager`).
+Values below); assignment accepts that envelope directly. Invalid
+operations surface `is_error` envelopes (or raise `OperationError` once
+unwrapped via a `ContextManager`).
+
+Name the result with `ctx["name"] = ctx.groupby(...).cumsum(...)`; without
+an assignment the automatic name
+`cum_<column>_<op>_by_<groups>` is used. See
+[Column Assignment](../assignment.md).
 
 ## Usage Overview
 
 ```python
 # ctx is defined in the Example Data setup
 
-sample = ctx.groupby("region").cumsum("sales", order_col="date")
-sample = ctx.groupby("region").cummean("score", target_col="running_avg")
+ctx["group_ytd"] = ctx.groupby("region").cumsum("sales", order_col="date")
+ctx["running_avg"] = ctx.groupby("region").cummean("score")
 sample = ctx.groupby("region", "date").cumcount("id")
 ```
 
 ```python
 # ctx is defined in the Example Data setup
 
-sample = await ctx.groupby("region").acumsum("sales", order_col="date")
-sample = await ctx.groupby("region").acummean("score")
+response = await ctx.groupby("region").acumsum("sales", order_col="date")
+await ctx.aset("group_ytd", response)
 ```
 
 `order_col` is optional — omit it to use physical row order:
@@ -98,7 +104,6 @@ sample = ctx.groupby("region").cummean("score")
 | --- | --- | --- |
 | `column` | `str` | Numeric column to accumulate. |
 | `order_col` | `str`, `list[str]`, or `None` | Row ordering inside each group. `None` (default) uses physical row order. A list orders by multiple columns. |
-| `target_col` | `str` or `None` | Name for the result column. Auto-generated as `cum_<column>_<op>_by_<groups>` with `_order_by_<orders>` appended when `order_col` is given (e.g. `cum_sales_sum_by_region_order_by_date`). |
 | `map_feature` | `bool` | Deprecated/ignored. The running-value column is always written back to the source; the envelope carries `mapped_table` / `mapped_columns`. `new_table` is the source table (the ref target). |
 
 `group_cols` are fixed at builder creation (`groupby("region", "date")`)
@@ -155,7 +160,7 @@ result = ctx.groupby("region").cummin("sales", order_col="date")
 Running mean within each group via `AVG(col)`.
 
 ```python
-result = ctx.groupby("region").cummean("score", target_col="running_avg")
+ctx["running_avg"] = ctx.groupby("region").cummean("score")
 ```
 
 ## Running Count, Stddev, and Variance

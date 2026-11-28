@@ -32,6 +32,11 @@ to [Semantic Versioning](https://semver.org/).
   operation); without an assignment the existing automatic name is used.
   `sin`, `cos`, and `tan` remain sync-only because the `a` prefix collides with
   the inverse functions.
+- **Cumulative APIs**: `target_col` was removed from the ungrouped and grouped
+  cumulative methods. Name the result with
+  `ctx["name"] = ctx.cumsum(...)` or
+  `ctx["name"] = ctx.groupby(...).cumsum(...)`; without an assignment the
+  automatic `cum_<column>_<op>[_by_<groups>]` name is used.
 - **Automatic arithmetic names**: float scalar operands are normalized to
   valid identifiers (for example `score_add__1_5` instead of a dotted name),
   matching the column actually created.
