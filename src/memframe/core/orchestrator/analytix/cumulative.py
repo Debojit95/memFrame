@@ -1,5 +1,5 @@
 from functools import wraps
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Union
 
 from memframe.core.analytix.cumulative import CumulativeOps, make_cumulative_ops
 from memframe.core.analytix._generated import make_sig, publish_row_aligned
@@ -62,93 +62,85 @@ class CumulativeOrchestrator:
     async def cumsum(
         self, column: str,
         order_col: Union[str, List[str], None] = None,
-        target_col: Optional[str] = None
     ) -> Dict[str, Any]:
         ops = await self._ensure_ops()
         table, schema = await self._get_context()
         return await ops.cumsum(
-            table, schema, column, order_col, target_col)
+            table, schema, column, order_col)
 
     @record_call(deep_cache=True)
     @_publish_wide
     async def cumprod(
         self, column: str,
         order_col: Union[str, List[str], None] = None,
-        target_col: Optional[str] = None
     ) -> Dict[str, Any]:
         ops = await self._ensure_ops()
         table, schema = await self._get_context()
         return await ops.cumprod(
-            table, schema, column, order_col, target_col)
+            table, schema, column, order_col)
 
     @record_call(deep_cache=True)
     @_publish_wide
     async def cummax(
         self, column: str,
         order_col: Union[str, List[str], None] = None,
-        target_col: Optional[str] = None
     ) -> Dict[str, Any]:
         ops = await self._ensure_ops()
         table, schema = await self._get_context()
         return await ops.cummax(
-            table, schema, column, order_col, target_col)
+            table, schema, column, order_col)
 
     @record_call(deep_cache=True)
     @_publish_wide
     async def cummin(
         self, column: str,
         order_col: Union[str, List[str], None] = None,
-        target_col: Optional[str] = None
     ) -> Dict[str, Any]:
         ops = await self._ensure_ops()
         table, schema = await self._get_context()
         return await ops.cummin(
-            table, schema, column, order_col, target_col)
+            table, schema, column, order_col)
 
     @record_call(deep_cache=True)
     @_publish_wide
     async def cummean(
         self, column: str,
         order_col: Union[str, List[str], None] = None,
-        target_col: Optional[str] = None
     ) -> Dict[str, Any]:
         ops = await self._ensure_ops()
         table, schema = await self._get_context()
         return await ops.cummean(
-            table, schema, column, order_col, target_col)
+            table, schema, column, order_col)
 
     @record_call(deep_cache=True)
     @_publish_wide
     async def cumcount(
         self, column: str,
         order_col: Union[str, List[str], None] = None,
-        target_col: Optional[str] = None
     ) -> Dict[str, Any]:
         ops = await self._ensure_ops()
         table, schema = await self._get_context()
         return await ops.cumcount(
-            table, schema, column, order_col, target_col)
+            table, schema, column, order_col)
 
     @record_call(deep_cache=True)
     @_publish_wide
     async def cumstd(
         self, column: str,
         order_col: Union[str, List[str], None] = None,
-        target_col: Optional[str] = None
     ) -> Dict[str, Any]:
         ops = await self._ensure_ops()
         table, schema = await self._get_context()
         return await ops.cumstd(
-            table, schema, column, order_col, target_col)
+            table, schema, column, order_col)
 
     @record_call(deep_cache=True)
     @_publish_wide
     async def cumvar(
         self, column: str,
         order_col: Union[str, List[str], None] = None,
-        target_col: Optional[str] = None
     ) -> Dict[str, Any]:
         ops = await self._ensure_ops()
         table, schema = await self._get_context()
         return await ops.cumvar(
-            table, schema, column, order_col, target_col)
+            table, schema, column, order_col)

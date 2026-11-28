@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Union
 
 
 class GroupByCumulativeBuilderWrapper:
@@ -8,7 +8,6 @@ class GroupByCumulativeBuilderWrapper:
         self,
         column: str,
         order_col: Union[str, List[str], None] = ...,
-        target_col: Optional[str] = ...,
         map_feature: bool = ...,
     ) -> Dict[str, Any]: ...
 
@@ -16,7 +15,6 @@ class GroupByCumulativeBuilderWrapper:
         self,
         column: str,
         order_col: Union[str, List[str], None] = ...,
-        target_col: Optional[str] = ...,
         map_feature: bool = ...,
     ) -> Dict[str, Any]: ...
 
@@ -24,7 +22,6 @@ class GroupByCumulativeBuilderWrapper:
         self,
         column: str,
         order_col: Union[str, List[str], None] = ...,
-        target_col: Optional[str] = ...,
         map_feature: bool = ...,
     ) -> Dict[str, Any]: ...
 
@@ -32,7 +29,6 @@ class GroupByCumulativeBuilderWrapper:
         self,
         column: str,
         order_col: Union[str, List[str], None] = ...,
-        target_col: Optional[str] = ...,
         map_feature: bool = ...,
     ) -> Dict[str, Any]: ...
 
@@ -40,7 +36,6 @@ class GroupByCumulativeBuilderWrapper:
         self,
         column: str,
         order_col: Union[str, List[str], None] = ...,
-        target_col: Optional[str] = ...,
         map_feature: bool = ...,
     ) -> Dict[str, Any]: ...
 
@@ -48,7 +43,6 @@ class GroupByCumulativeBuilderWrapper:
         self,
         column: str,
         order_col: Union[str, List[str], None] = ...,
-        target_col: Optional[str] = ...,
         map_feature: bool = ...,
     ) -> Dict[str, Any]: ...
 
@@ -56,7 +50,6 @@ class GroupByCumulativeBuilderWrapper:
         self,
         column: str,
         order_col: Union[str, List[str], None] = ...,
-        target_col: Optional[str] = ...,
         map_feature: bool = ...,
     ) -> Dict[str, Any]: ...
 
@@ -64,7 +57,6 @@ class GroupByCumulativeBuilderWrapper:
         self,
         column: str,
         order_col: Union[str, List[str], None] = ...,
-        target_col: Optional[str] = ...,
         map_feature: bool = ...,
     ) -> Dict[str, Any]: ...
 
@@ -72,7 +64,6 @@ class GroupByCumulativeBuilderWrapper:
         self,
         column: str,
         order_col: Union[str, List[str], None] = ...,
-        target_col: Optional[str] = ...,
         map_feature: bool = ...,
     ) -> Dict[str, Any]: ...
 
@@ -80,7 +71,6 @@ class GroupByCumulativeBuilderWrapper:
         self,
         column: str,
         order_col: Union[str, List[str], None] = ...,
-        target_col: Optional[str] = ...,
         map_feature: bool = ...,
     ) -> Dict[str, Any]: ...
 
@@ -88,7 +78,6 @@ class GroupByCumulativeBuilderWrapper:
         self,
         column: str,
         order_col: Union[str, List[str], None] = ...,
-        target_col: Optional[str] = ...,
         map_feature: bool = ...,
     ) -> Dict[str, Any]: ...
 
@@ -96,7 +85,6 @@ class GroupByCumulativeBuilderWrapper:
         self,
         column: str,
         order_col: Union[str, List[str], None] = ...,
-        target_col: Optional[str] = ...,
         map_feature: bool = ...,
     ) -> Dict[str, Any]: ...
 
@@ -104,7 +92,6 @@ class GroupByCumulativeBuilderWrapper:
         self,
         column: str,
         order_col: Union[str, List[str], None] = ...,
-        target_col: Optional[str] = ...,
         map_feature: bool = ...,
     ) -> Dict[str, Any]: ...
 
@@ -112,7 +99,6 @@ class GroupByCumulativeBuilderWrapper:
         self,
         column: str,
         order_col: Union[str, List[str], None] = ...,
-        target_col: Optional[str] = ...,
         map_feature: bool = ...,
     ) -> Dict[str, Any]: ...
 
@@ -120,7 +106,6 @@ class GroupByCumulativeBuilderWrapper:
         self,
         column: str,
         order_col: Union[str, List[str], None] = ...,
-        target_col: Optional[str] = ...,
         map_feature: bool = ...,
     ) -> Dict[str, Any]: ...
 
@@ -128,7 +113,6 @@ class GroupByCumulativeBuilderWrapper:
         self,
         column: str,
         order_col: Union[str, List[str], None] = ...,
-        target_col: Optional[str] = ...,
         map_feature: bool = ...,
     ) -> Dict[str, Any]: ...
 

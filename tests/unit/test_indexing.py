@@ -98,7 +98,7 @@ def test_reserved_index_is_not_a_write_target():
         with pytest.raises(OperationError):
             ctx["_mf_idx"] = ctx.add("a", 1)
         with pytest.raises(OperationError):
-            ctx.cumsum("a", target_col=MF_IDX)
+            ctx["_mf_idx"] = ctx.cumsum("a")
         base = asyncio.run(mf._backend.fetchval(
             f"SELECT base_table FROM {mf._backend.csv_registry_table} "
             f"WHERE data_id = {mf._backend.placeholder(1)}",

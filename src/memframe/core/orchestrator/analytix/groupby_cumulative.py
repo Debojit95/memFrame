@@ -57,7 +57,7 @@ class GroupByCumulativeOrchestrator:
                 cols.append(order_col)
         return cols
 
-    async def _run(self, operation, column, group_cols, order_col, target_col):
+    async def _run(self, operation, column, group_cols, order_col):
         ops = await self._ensure_ops()
         table, schema = await self._get_active_context()
         backend = self._memframe._backend
@@ -66,13 +66,12 @@ class GroupByCumulativeOrchestrator:
             group_cols = [group_cols]
         result = await getattr(ops, operation)(
             table, schema, column, group_cols,
-            order_col=order_col, target_col=target_col,
+            order_col=order_col,
             backend=backend, data_id=data_id, map_feature=False,
         )
         sig = make_sig(
             op=f"groupby_cumulative.{operation}", column=column,
             group_cols=group_cols, order_col=order_col,
-            target_col=target_col,
         )
         return await publish_row_aligned(
             ops, table, schema, result,
@@ -91,10 +90,9 @@ class GroupByCumulativeOrchestrator:
         column: str,
         group_cols: Union[str, List[str]],
         order_col: Union[str, List[str], None] = None,
-        target_col: Optional[str] = None,
         map_feature: bool = False,) -> Dict[str, Any]:
         
-        return await self._run("cumsum", column, group_cols, order_col, target_col)
+        return await self._run("cumsum", column, group_cols, order_col)
 
     @record_call(deep_cache=True)
     async def cumprod(
@@ -102,10 +100,9 @@ class GroupByCumulativeOrchestrator:
         column: str,
         group_cols: Union[str, List[str]],
         order_col: Union[str, List[str], None] = None,
-        target_col: Optional[str] = None,
         map_feature: bool = False,
     ) -> Dict[str, Any]:
-        return await self._run("cumprod", column, group_cols, order_col, target_col)
+        return await self._run("cumprod", column, group_cols, order_col)
 
     @record_call(deep_cache=True)
     async def cummax(
@@ -113,10 +110,9 @@ class GroupByCumulativeOrchestrator:
         column: str,
         group_cols: Union[str, List[str]],
         order_col: Union[str, List[str], None] = None,
-        target_col: Optional[str] = None,
         map_feature: bool = False,
     ) -> Dict[str, Any]:
-        return await self._run("cummax", column, group_cols, order_col, target_col)
+        return await self._run("cummax", column, group_cols, order_col)
 
     @record_call(deep_cache=True)
     async def cummin(
@@ -124,10 +120,9 @@ class GroupByCumulativeOrchestrator:
         column: str,
         group_cols: Union[str, List[str]],
         order_col: Union[str, List[str], None] = None,
-        target_col: Optional[str] = None,
         map_feature: bool = False,
     ) -> Dict[str, Any]:
-        return await self._run("cummin", column, group_cols, order_col, target_col)
+        return await self._run("cummin", column, group_cols, order_col)
 
     @record_call(deep_cache=True)
     async def cummean(
@@ -135,10 +130,9 @@ class GroupByCumulativeOrchestrator:
         column: str,
         group_cols: Union[str, List[str]],
         order_col: Union[str, List[str], None] = None,
-        target_col: Optional[str] = None,
         map_feature: bool = False,
     ) -> Dict[str, Any]:
-        return await self._run("cummean", column, group_cols, order_col, target_col)
+        return await self._run("cummean", column, group_cols, order_col)
 
     @record_call(deep_cache=True)
     async def cumcount(
@@ -146,10 +140,9 @@ class GroupByCumulativeOrchestrator:
         column: str,
         group_cols: Union[str, List[str]],
         order_col: Union[str, List[str], None] = None,
-        target_col: Optional[str] = None,
         map_feature: bool = False,
     ) -> Dict[str, Any]:
-        return await self._run("cumcount", column, group_cols, order_col, target_col)
+        return await self._run("cumcount", column, group_cols, order_col)
 
     @record_call(deep_cache=True)
     async def cumstd(
@@ -157,10 +150,9 @@ class GroupByCumulativeOrchestrator:
         column: str,
         group_cols: Union[str, List[str]],
         order_col: Union[str, List[str], None] = None,
-        target_col: Optional[str] = None,
         map_feature: bool = False,
     ) -> Dict[str, Any]:
-        return await self._run("cumstd", column, group_cols, order_col, target_col)
+        return await self._run("cumstd", column, group_cols, order_col)
 
     @record_call(deep_cache=True)
     async def cumvar(
@@ -168,10 +160,9 @@ class GroupByCumulativeOrchestrator:
         column: str,
         group_cols: Union[str, List[str]],
         order_col: Union[str, List[str], None] = None,
-        target_col: Optional[str] = None,
         map_feature: bool = False,
     ) -> Dict[str, Any]:
-        return await self._run("cumvar", column, group_cols, order_col, target_col)
+        return await self._run("cumvar", column, group_cols, order_col)
 
     # ------------------------------------------------------------------
     #  BUILDER PATTERN (returns a GroupByCumulative helper)
@@ -193,88 +184,80 @@ class GroupByCumulative:
         self.group_cols = group_cols
 
     async def cumsum(self, column: str,
-                     order_col=None, target_col=None, map_feature: bool = False) -> Dict[str, Any]:
+                     order_col=None, map_feature: bool = False) -> Dict[str, Any]:
         return await self._parent.cumsum(
             column=column,
             group_cols=self.group_cols,
             order_col=order_col,
-            target_col=target_col,
             map_feature=map_feature,
         )
 
     
     async def cumprod(self, column: str,
-                      order_col=None, target_col=None, map_feature: bool = False) -> Dict[str, Any]:
+                      order_col=None, map_feature: bool = False) -> Dict[str, Any]:
         return await self._parent.cumprod(
             column=column,
             group_cols=self.group_cols,
             order_col=order_col,
-            target_col=target_col,
             map_feature=map_feature,
         )
 
     
     async def cummax(self, column: str,
-                     order_col=None, target_col=None, map_feature: bool = False) -> Dict[str, Any]:
+                     order_col=None, map_feature: bool = False) -> Dict[str, Any]:
         return await self._parent.cummax(
             column=column,
             group_cols=self.group_cols,
             order_col=order_col,
-            target_col=target_col,
             map_feature=map_feature,
         )
 
     async def cummin(self, column: str,
-                     order_col=None, target_col=None, map_feature: bool = False) -> Dict[str, Any]:
+                     order_col=None, map_feature: bool = False) -> Dict[str, Any]:
         return await self._parent.cummin(
             column=column,
             group_cols=self.group_cols,
             order_col=order_col,
-            target_col=target_col,
             map_feature=map_feature,
         )
 
     
     async def cummean(self, column: str,
-                      order_col=None, target_col=None, map_feature: bool = False) -> Dict[str, Any]:
+                      order_col=None, map_feature: bool = False) -> Dict[str, Any]:
         return await self._parent.cummean(
             column=column,
             group_cols=self.group_cols,
             order_col=order_col,
-            target_col=target_col,
             map_feature=map_feature,
         )
 
     
     async def cumcount(self, column: str,
-                       order_col=None, target_col=None, map_feature: bool = False) -> Dict[str, Any]:
+                       order_col=None, map_feature: bool = False) -> Dict[str, Any]:
         return await self._parent.cumcount(
             column=column,
             group_cols=self.group_cols,
             order_col=order_col,
-            target_col=target_col,
             map_feature=map_feature,
         )
 
     
     async def cumstd(self, column: str,
-                     order_col=None, target_col=None, map_feature: bool = False) -> Dict[str, Any]:
+                     order_col=None, map_feature: bool = False) -> Dict[str, Any]:
         return await self._parent.cumstd(
             column=column,
             group_cols=self.group_cols,
             order_col=order_col,
-            target_col=target_col,
             map_feature=map_feature,
         )
 
     
     async def cumvar(self, column: str,
-                     order_col=None, target_col=None, map_feature: bool = False) -> Dict[str, Any]:
+                     order_col=None, map_feature: bool = False) -> Dict[str, Any]:
         return await self._parent.cumvar(
             column=column,
             group_cols=self.group_cols,
             order_col=order_col,
-            target_col=target_col,
             map_feature=map_feature,
         )
 

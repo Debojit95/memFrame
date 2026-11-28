@@ -49,6 +49,18 @@ def test_cumsum_values(groupby_cumulative_context):
     }
 
 
+def test_groupby_cumulative_assignment_uses_target_name(groupby_cumulative_context):
+    response = GroupByCumulativeWrapper(groupby_cumulative_context).groupby("g").cumsum(
+        "x"
+    )
+    groupby_cumulative_context["run"] = response
+    frame = groupby_cumulative_context.head(10)
+
+    assert "run" in frame.columns
+    assert "cum_x_sum_by_g" not in frame.columns
+    assert _by_x(frame, "run") == {1.0: 1.0, 2.0: 3.0, 3.0: 3.0, 4.0: 7.0}
+
+
 def test_cumprod_values(groupby_cumulative_context):
     response = GroupByCumulativeWrapper(groupby_cumulative_context).groupby("g").cumprod("x")
 

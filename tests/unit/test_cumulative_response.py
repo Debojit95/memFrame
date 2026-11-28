@@ -34,18 +34,24 @@ def test_cumsum_returns_envelope_with_values(cumulative_context):
     assert list(response["result"]["cum_x_sum"]) == [1.0, 3.0, 6.0]
 
 
-def test_cumsum_with_order_col_and_target_col(cumulative_context):
-    response = CumulativeWrapper(cumulative_context).cumsum(
-        "x", order_col="g", target_col="run"
-    )
+def test_cumsum_with_order_col(cumulative_context):
+    response = CumulativeWrapper(cumulative_context).cumsum("x", order_col="g")
 
     assert response["is_error"] is False
-    assert response["generated_cols"] == ["run"]
-    assert dict(zip(response["result"]["g"], response["result"]["run"])) == {
+    assert response["generated_cols"] == ["cum_x_sum"]
+    assert dict(zip(response["result"]["g"], response["result"]["cum_x_sum"])) == {
         3: 6.0,
         1: 2.0,
         2: 5.0,
     }
+
+
+def test_cumulative_assignment_uses_target_name(cumulative_context):
+    cumulative_context["run"] = cumulative_context.cumsum("x", order_col="g")
+    frame = cumulative_context.head(10)
+
+    assert frame["run"].tolist() == [6.0, 2.0, 5.0]
+    assert "cum_x_sum" not in frame.columns
 
 
 @pytest.mark.parametrize(

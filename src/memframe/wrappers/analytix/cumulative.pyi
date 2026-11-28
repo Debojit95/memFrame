@@ -15,14 +15,12 @@ class CumulativeWrapper(CumulativeOrchestrator):
         self,
         column: str,
         order_col: str | list[str] | None = None,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     def cumsum(
         self,
         column: str,
         order_col: str | list[str] | None = None,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     # ------------------------------------------------------------------
@@ -32,14 +30,12 @@ class CumulativeWrapper(CumulativeOrchestrator):
         self,
         column: str,
         order_col: str | list[str] | None = None,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     def cumprod(
         self,
         column: str,
         order_col: str | list[str] | None = None,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     # ------------------------------------------------------------------
@@ -49,14 +45,12 @@ class CumulativeWrapper(CumulativeOrchestrator):
         self,
         column: str,
         order_col: str | list[str] | None = None,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     def cummax(
         self,
         column: str,
         order_col: str | list[str] | None = None,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     # ------------------------------------------------------------------
@@ -66,14 +60,12 @@ class CumulativeWrapper(CumulativeOrchestrator):
         self,
         column: str,
         order_col: str | list[str] | None = None,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     def cummin(
         self,
         column: str,
         order_col: str | list[str] | None = None,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     # ------------------------------------------------------------------
@@ -83,14 +75,12 @@ class CumulativeWrapper(CumulativeOrchestrator):
         self,
         column: str,
         order_col: str | list[str] | None = None,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     def cummean(
         self,
         column: str,
         order_col: str | list[str] | None = None,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     # ------------------------------------------------------------------
@@ -100,14 +90,12 @@ class CumulativeWrapper(CumulativeOrchestrator):
         self,
         column: str,
         order_col: str | list[str] | None = None,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     def cumcount(
         self,
         column: str,
         order_col: str | list[str] | None = None,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     # ------------------------------------------------------------------
@@ -117,14 +105,12 @@ class CumulativeWrapper(CumulativeOrchestrator):
         self,
         column: str,
         order_col: str | list[str] | None = None,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     def cumstd(
         self,
         column: str,
         order_col: str | list[str] | None = None,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     # ------------------------------------------------------------------
@@ -134,12 +120,10 @@ class CumulativeWrapper(CumulativeOrchestrator):
         self,
         column: str,
         order_col: str | list[str] | None = None,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...
 
     def cumvar(
         self,
         column: str,
         order_col: str | list[str] | None = None,
-        target_col: str | None = None,
     ) -> dict[str, Any]: ...

@@ -27,25 +27,29 @@ from memframe.core.analytix._response import is_operation_response, unwrap_respo
 logger = logging.getLogger("memFrame")
 
 
-def _public_value(value: Any) -> Any:
-    """Unwrap an operation response and tag single-column results for assignment."""
-    raw = value
-    result = strip_hidden(unwrap_response(raw))
-    if not is_operation_response(raw) or not hasattr(result, "attrs"):
-        return result
-
+def _operation_meta(raw: dict) -> dict:
+    """Assignment metadata carried by an operation response envelope."""
     generated = raw.get("generated_cols") or raw.get("new_columns") or []
     if not generated and raw.get("new_column"):
         generated = [raw["new_column"]]
     cache = raw.get("_cache") or {}
     metadata = raw.get("result_metadata") or {}
-    result.attrs["memframe_op"] = {
+    return {
         "generated_cols": list(generated or []),
         "new_table": raw.get("new_table") or raw.get("generated_table_name"),
         "from_cache": bool(cache.get("from_cache", metadata.get("from_cache", False))),
         "assigned": bool(cache.get("assigned", False)),
         "opidx": cache.get("opidx"),
     }
+
+
+def _public_value(value: Any) -> Any:
+    """Unwrap an operation response and tag single-column results for assignment."""
+    raw = value
+    result = strip_hidden(unwrap_response(raw))
+    if not is_operation_response(raw) or not hasattr(result, "attrs"):
+        return result
+    result.attrs["memframe_op"] = _operation_meta(raw)
     return result
 
 
@@ -206,6 +210,10 @@ class ContextManager:
         if meta is not None:
             self._adopt_generated(key, meta)
             return
+        if isinstance(value, dict) and is_operation_response(value):
+            unwrap_response(value)
+            self._adopt_generated(key, _operation_meta(value))
+            return
         if hasattr(value, "columns") and hasattr(value, "attrs"):
             raise ConfigurationError(
                 "DataFrame assignment is not supported; assign a literal value "
@@ -220,6 +228,10 @@ class ContextManager:
         meta = getattr(value, "attrs", {}).get("memframe_op")
         if meta is not None:
             await self._aadopt_generated(key, meta)
+            return
+        if isinstance(value, dict) and is_operation_response(value):
+            unwrap_response(value)
+            await self._aadopt_generated(key, _operation_meta(value))
             return
         if hasattr(value, "columns") and hasattr(value, "attrs"):
             raise ConfigurationError(

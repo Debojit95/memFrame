@@ -559,9 +559,10 @@ class TestGroupByCumulativeOperations:
     # cumsum
     # ----------------------------------------------------------------
     def test_groupby_cumsum(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.groupby("group").cumsum(
-            "value", order_col="order_col", target_col="cumsum_val"
+        uploaded_ctx["cumsum_val"] = uploaded_ctx.groupby("group").cumsum(
+            "value", order_col="order_col"
         )
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "cumsum_val")
 
@@ -572,7 +573,7 @@ class TestGroupByCumulativeOperations:
         assert_series_equal_loose(res_df[out_col], expected["cumsum_val"])
         self._record_result(
             test_name="groupby_cumsum",
-            method_call='uploaded_ctx.groupby("group").cumsum("value", order_col="order_col", target_col="cumsum_val")',
+            method_call='uploaded_ctx["cumsum_val"] = uploaded_ctx.groupby("group").cumsum("value", order_col="order_col")',
             pandas_call='df.groupby("group")["value"].cumsum()',
             original_df=sample_df,
             memframe_df=res_df,
@@ -584,9 +585,10 @@ class TestGroupByCumulativeOperations:
     # cumprod
     # ----------------------------------------------------------------
     def test_groupby_cumprod(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.groupby("group").cumprod(
-            "value", order_col="order_col", target_col="cumprod_val"
+        uploaded_ctx["cumprod_val"] = uploaded_ctx.groupby("group").cumprod(
+            "value", order_col="order_col"
         )
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "cumprod_val")
 
@@ -601,7 +603,7 @@ class TestGroupByCumulativeOperations:
         )
         self._record_result(
             test_name="groupby_cumprod",
-            method_call='uploaded_ctx.groupby("group").cumprod("value", order_col="order_col", target_col="cumprod_val")',
+            method_call='uploaded_ctx["cumprod_val"] = uploaded_ctx.groupby("group").cumprod("value", order_col="order_col")',
             pandas_call='df.groupby("group")["value"].cumprod()',
             original_df=sample_df,
             memframe_df=res_df,
@@ -613,9 +615,10 @@ class TestGroupByCumulativeOperations:
     # cummax
     # ----------------------------------------------------------------
     def test_groupby_cummax(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.groupby("group").cummax(
-            "value", order_col="order_col", target_col="cummax_val"
+        uploaded_ctx["cummax_val"] = uploaded_ctx.groupby("group").cummax(
+            "value", order_col="order_col"
         )
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "cummax_val")
 
@@ -625,7 +628,7 @@ class TestGroupByCumulativeOperations:
         assert_series_equal_loose(res_df[out_col], expected["cummax_val"])
         self._record_result(
             test_name="groupby_cummax",
-            method_call='uploaded_ctx.groupby("group").cummax("value", order_col="order_col", target_col="cummax_val")',
+            method_call='uploaded_ctx["cummax_val"] = uploaded_ctx.groupby("group").cummax("value", order_col="order_col")',
             pandas_call='df.groupby("group")["value"].cummax()',
             original_df=sample_df,
             memframe_df=res_df,
@@ -637,9 +640,10 @@ class TestGroupByCumulativeOperations:
     # cummin
     # ----------------------------------------------------------------
     def test_groupby_cummin(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.groupby("group").cummin(
-            "value", order_col="order_col", target_col="cummin_val"
+        uploaded_ctx["cummin_val"] = uploaded_ctx.groupby("group").cummin(
+            "value", order_col="order_col"
         )
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "cummin_val")
 
@@ -649,7 +653,7 @@ class TestGroupByCumulativeOperations:
         assert_series_equal_loose(res_df[out_col], expected["cummin_val"])
         self._record_result(
             test_name="groupby_cummin",
-            method_call='uploaded_ctx.groupby("group").cummin("value", order_col="order_col", target_col="cummin_val")',
+            method_call='uploaded_ctx["cummin_val"] = uploaded_ctx.groupby("group").cummin("value", order_col="order_col")',
             pandas_call='df.groupby("group")["value"].cummin()',
             original_df=sample_df,
             memframe_df=res_df,
@@ -661,9 +665,10 @@ class TestGroupByCumulativeOperations:
     # cummean
     # ----------------------------------------------------------------
     def test_groupby_cummean(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.groupby("group").cummean(
-            "value", order_col="order_col", target_col="cummean_val"
+        uploaded_ctx["cummean_val"] = uploaded_ctx.groupby("group").cummean(
+            "value", order_col="order_col"
         )
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "cummean_val")
 
@@ -675,7 +680,7 @@ class TestGroupByCumulativeOperations:
         assert_series_equal_loose(res_df[out_col], expected["cummean_val"])
         self._record_result(
             test_name="groupby_cummean",
-            method_call='uploaded_ctx.groupby("group").cummean("value", order_col="order_col", target_col="cummean_val")',
+            method_call='uploaded_ctx["cummean_val"] = uploaded_ctx.groupby("group").cummean("value", order_col="order_col")',
             pandas_call='df.groupby("group")["value"].expanding().mean()',
             original_df=sample_df,
             memframe_df=res_df,
@@ -687,9 +692,10 @@ class TestGroupByCumulativeOperations:
     # cumcount
     # ----------------------------------------------------------------
     def test_groupby_cumcount(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.groupby("group").cumcount(
-            "value", order_col="order_col", target_col="cumcount_val"
+        uploaded_ctx["cumcount_val"] = uploaded_ctx.groupby("group").cumcount(
+            "value", order_col="order_col"
         )
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "cumcount_val")
 
@@ -701,7 +707,7 @@ class TestGroupByCumulativeOperations:
         assert_series_equal_loose(res_df[out_col], expected["cumcount_val"])
         self._record_result(
             test_name="groupby_cumcount",
-            method_call='uploaded_ctx.groupby("group").cumcount("value", order_col="order_col", target_col="cumcount_val")',
+            method_call='uploaded_ctx["cumcount_val"] = uploaded_ctx.groupby("group").cumcount("value", order_col="order_col")',
             pandas_call='df.groupby("group")["value"].expanding().count()',
             original_df=sample_df,
             memframe_df=res_df,
@@ -713,9 +719,10 @@ class TestGroupByCumulativeOperations:
     # cumstd (population std, ddof=0)
     # ----------------------------------------------------------------
     def test_groupby_cumstd(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.groupby("group").cumstd(
-            "value", order_col="order_col", target_col="cumstd_val"
+        uploaded_ctx["cumstd_val"] = uploaded_ctx.groupby("group").cumstd(
+            "value", order_col="order_col"
         )
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "cumstd_val")
 
@@ -731,7 +738,7 @@ class TestGroupByCumulativeOperations:
         )
         self._record_result(
             test_name="groupby_cumstd",
-            method_call='uploaded_ctx.groupby("group").cumstd("value", order_col="order_col", target_col="cumstd_val")',
+            method_call='uploaded_ctx["cumstd_val"] = uploaded_ctx.groupby("group").cumstd("value", order_col="order_col")',
             pandas_call='df.groupby("group")["value"].expanding().std(ddof=0).fillna(0)',
             original_df=sample_df,
             memframe_df=res_df,
@@ -743,9 +750,10 @@ class TestGroupByCumulativeOperations:
     # cumvar (population variance, ddof=0)
     # ----------------------------------------------------------------
     def test_groupby_cumvar(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.groupby("group").cumvar(
-            "value", order_col="order_col", target_col="cumvar_val"
+        uploaded_ctx["cumvar_val"] = uploaded_ctx.groupby("group").cumvar(
+            "value", order_col="order_col"
         )
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "cumvar_val")
 
@@ -761,7 +769,7 @@ class TestGroupByCumulativeOperations:
         )
         self._record_result(
             test_name="groupby_cumvar",
-            method_call='uploaded_ctx.groupby("group").cumvar("value", order_col="order_col", target_col="cumvar_val")',
+            method_call='uploaded_ctx["cumvar_val"] = uploaded_ctx.groupby("group").cumvar("value", order_col="order_col")',
             pandas_call='df.groupby("group")["value"].expanding().var(ddof=0).fillna(0)',
             original_df=sample_df,
             memframe_df=res_df,
@@ -773,9 +781,10 @@ class TestGroupByCumulativeOperations:
     # Multicolumn group-by
     # ----------------------------------------------------------------
     def test_groupby_multicolumn_cumsum(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.groupby("group", "sub").cumsum(
-            "value", order_col="order_col", target_col="mcsum_val"
+        uploaded_ctx["mcsum_val"] = uploaded_ctx.groupby("group", "sub").cumsum(
+            "value", order_col="order_col"
         )
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "mcsum_val")
 
@@ -786,7 +795,7 @@ class TestGroupByCumulativeOperations:
         assert_series_equal_loose(res_df[out_col], expected["mcsum_val"])
         self._record_result(
             test_name="groupby_multicolumn_cumsum",
-            method_call='uploaded_ctx.groupby("group", "sub").cumsum("value", order_col="order_col", target_col="mcsum_val")',
+            method_call='uploaded_ctx["mcsum_val"] = uploaded_ctx.groupby("group", "sub").cumsum("value", order_col="order_col")',
             pandas_call='df.groupby(["group", "sub"])["value"].cumsum()',
             original_df=sample_df,
             memframe_df=res_df,
@@ -795,9 +804,10 @@ class TestGroupByCumulativeOperations:
         )
 
     def test_groupby_multicolumn_cummean(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.groupby("group", "sub").cummean(
-            "value", order_col="order_col", target_col="mcmean_val"
+        uploaded_ctx["mcmean_val"] = uploaded_ctx.groupby("group", "sub").cummean(
+            "value", order_col="order_col"
         )
+        result = uploaded_ctx.head(10)
         res_df = get_result_df(result)
         out_col = get_generated_col(result, "mcmean_val")
 
@@ -810,7 +820,7 @@ class TestGroupByCumulativeOperations:
         assert_series_equal_loose(res_df[out_col], expected["mcmean_val"])
         self._record_result(
             test_name="groupby_multicolumn_cummean",
-            method_call='uploaded_ctx.groupby("group", "sub").cummean("value", order_col="order_col", target_col="mcmean_val")',
+            method_call='uploaded_ctx["mcmean_val"] = uploaded_ctx.groupby("group", "sub").cummean("value", order_col="order_col")',
             pandas_call='df.groupby(["group", "sub"])["value"].expanding().mean()',
             original_df=sample_df,
             memframe_df=res_df,
@@ -825,11 +835,12 @@ class TestGroupByCumulativeOperations:
     # map_feature True / False
     # ----------------------------------------------------------------
     def test_map_feature_true(self, uploaded_ctx, sample_df, backend_config):
-        result = uploaded_ctx.groupby("group").cumsum(
-            "value", order_col="order_col", target_col="cumsum_val",
+        uploaded_ctx["cumsum_val"] = uploaded_ctx.groupby("group").cumsum(
+            "value", order_col="order_col",
             map_feature=True,
         )
-        assert result["mapped_columns"] == ["cumsum_val"]
+        result = uploaded_ctx.head(10)
+        assert "cumsum_val" in result.columns
 
         mapped = get_result_df(uploaded_ctx.head(n=len(sample_df)))
         assert "cumsum_val" in list(mapped.columns)
@@ -853,18 +864,10 @@ class TestGroupByCumulativeOperations:
         self, uploaded_ctx, sample_df, backend_config
     ):
         before = get_result_df(uploaded_ctx.head(n=len(sample_df)))
-        result = uploaded_ctx.groupby("group").cumsum(
-            "value", order_col="order_col", target_col="cumsum_val",
+        uploaded_ctx["cumsum_val"] = uploaded_ctx.groupby("group").cumsum(
+            "value", order_col="order_col",
             map_feature=False,
         )
-
-        assert result["is_error"] is False
-        assert result["mapped_table"] is not None
-        assert result["mapped_columns"] == ["cumsum_val"]
-        assert list(result["result"].columns) == [
-            "value", "group", "order_col", "cumsum_val",
-        ]
-
         after = get_result_df(uploaded_ctx.head(n=len(sample_df)))
         assert "cumsum_val" in after.columns
         key = [c for c in ("group", "order_col") if c in before.columns]
@@ -877,7 +880,7 @@ class TestGroupByCumulativeOperations:
         )
         self._record_result(
             test_name="default_writes_generated_column_to_source",
-            method_call='uploaded_ctx.groupby("group").cumsum("value", order_col="order_col", target_col="cumsum_val")',
+            method_call='uploaded_ctx["cumsum_val"] = uploaded_ctx.groupby("group").cumsum("value", order_col="order_col")',
             pandas_call='df.groupby("group")["value"].cumsum()',
             original_df=sample_df,
             memframe_df=after,
@@ -889,16 +892,16 @@ class TestGroupByCumulativeOperations:
         self, uploaded_ctx, sample_df, backend_config
     ):
         first = uploaded_ctx.groupby("group").cumsum(
-            "value", order_col="order_col", target_col="cumsum_val",
-            map_feature=True,
+            "value", order_col="order_col", map_feature=True
         )
         assert first["is_error"] is False
+        uploaded_ctx["cumsum_val"] = first
 
         second = uploaded_ctx.groupby("group").cumsum(
-            "value", order_col="order_col", target_col="cumsum_val",
-            map_feature=False,
+            "value", order_col="order_col", map_feature=False
         )
         assert second["is_error"] is False
+        uploaded_ctx["cumsum_val"] = second
 
         mapped = get_result_df(uploaded_ctx.head(n=len(sample_df)))
         assert "cumsum_val" in list(mapped.columns)  # True's column persists
@@ -920,8 +923,8 @@ class TestGroupByCumulativeOperations:
 
     def test_source_gains_generated_column(self, uploaded_ctx, sample_df, backend_config):
         original_uploaded = get_result_df(uploaded_ctx.head(n=len(sample_df)))
-        uploaded_ctx.groupby("group").cumsum(
-            "value", order_col="order_col", target_col="cumsum_val"
+        uploaded_ctx["cumsum_val"] = uploaded_ctx.groupby("group").cumsum(
+            "value", order_col="order_col"
         )
         after_op = get_result_df(uploaded_ctx.head(n=len(sample_df)))
         assert "cumsum_val" in after_op.columns
@@ -968,16 +971,17 @@ class TestGroupByCumulativeOperations:
 
         DuckDBAdapter.execute = capture
         try:
-            result = uploaded_ctx.groupby("group").cumsum(
-                "value", order_col="order_col", target_col="cumsum_val",
+            response = uploaded_ctx.groupby("group").cumsum(
+                "value", order_col="order_col",
             )
+            uploaded_ctx["cumsum_val"] = response
         finally:
             DuckDBAdapter.execute = original_execute
 
-        assert result["is_error"] is False
-        assert result.get("cache_kind") == "ref"
-        assert result.get("ref_table")
-        assert result.get("source_updated") is True
+        assert response["is_error"] is False
+        assert response.get("cache_kind") == "ref"
+        assert response.get("ref_table")
+        assert response.get("source_updated") is True
 
         joined = " ".join(captured)
         assert "ALTER TABLE" in joined
