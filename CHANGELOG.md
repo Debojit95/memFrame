@@ -29,6 +29,10 @@ to [Semantic Versioning](https://semver.org/).
   single-stat window and grouped-window calls, and `map_feature=True` grouped
   statistics can be named with `ctx["name"] = ...`. Multi-function
   aggregations and grouped tables are not assignable.
+- **Assignment for single-column transforms**: scalers, binning, single-column
+  encoders, and single-column `map` outputs can be named with assignment.
+  Multi-column `poly` (`degree > 2`), `onehot`, `get_dummies`,
+  `cyclical_encode`, and multi-column `map` are not assignable.
 
 ### Changed
 - **Arithmetic APIs**: `target_col` was removed from every arithmetic method.

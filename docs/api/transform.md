@@ -34,6 +34,20 @@ encoded = await ctx.aonehot(column="region", max_categories=10)
 
 `transform` is top-level (`ctx.scale`, not `ctx.dt.*`) — `dt` is reserved for `DateTimeWrapper` (`floor/ceil/round` would otherwise collide with `ArithmeticWrapper`).
 
+Single-column transform outputs can be named with assignment:
+
+```python
+ctx["scaled_age"] = ctx.scale("age")
+ctx["city_code"] = ctx.label_encode("city")
+ctx["mapped"] = ctx.map("age * 2", columns=["age"])
+```
+
+Without an assignment the automatic name is used (`transformed_<col>_<suffix>`,
+`mapped_<col>`). Operations that generate multiple columns — `poly` with
+`degree > 2`, `onehot`, `get_dummies`, `cyclical_encode`, and `map` over
+multiple columns — cannot be assigned; the assignment raises and removes the
+generated columns. See [Column Assignment](assignment.md).
+
 The lower-level files are implementation details:
 
 - `src/memframe/core/analytix/transform/base.py` holds the DuckDB-flavoured
