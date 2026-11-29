@@ -48,6 +48,27 @@ def test_rolling_sum_values(window_context):
     ]
 
 
+def test_window_assignment_direct(window_context):
+    window_context["roll_sum"] = window_context.rolling(
+        column="sales", window=3, func="sum", order_by="day", min_periods=1
+    )
+    frame = window_context.head(10)
+
+    assert frame["roll_sum"].tolist() == [10.0, 30.0, 60.0, 90.0, 120.0]
+    assert "sales_rolling_sum_w3" not in frame.columns
+
+
+def test_window_builder_assignment(window_context):
+    window_context["roll_mean"] = (
+        window_context.rolling(column="sales", window=2, min_periods=1)
+        .mean(order_by="day")
+    )
+    frame = window_context.head(10)
+
+    assert frame["roll_mean"].tolist() == [10.0, 15.0, 25.0, 35.0, 45.0]
+    assert "sales_rolling_mean_w2" not in frame.columns
+
+
 def test_rolling_mean_values(window_context):
     response = WindowWrapper(window_context).rolling(
         column="sales", window=2, func="mean", order_by="day", min_periods=1

@@ -45,6 +45,14 @@ def test_compare_expression_form_success(comparison_context):
     assert response["new_table"]
 
 
+def test_compare_assignment_uses_target_name(comparison_context):
+    comparison_context["flag"] = comparison_context.compare("A >= B")
+    frame = comparison_context.head(10)
+
+    assert frame["flag"].tolist() == [False, True, True]
+    assert "cmp_A_ge_B" not in frame.columns
+
+
 def test_compare_three_arg_form_success(comparison_context):
     response = ComparisonWrapper(comparison_context).compare("A", "B", ">=")
 

@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from memframe.client import MemFrame
+from memframe.exceptions import OperationError
 from memframe.wrappers.analytix.groupby_window import GroupByWindowStatsWrapper
 
 
@@ -48,6 +49,38 @@ def test_rolling_mean_values(groupby_window_context):
     assert response["new_table"]
     frame = _sorted_by(response["result"])
     assert list(frame["x_rolling_mean_w2_by_g"]) == [10.0, 15.0, 25.0, 5.0, 10.0, 20.0]
+
+
+def test_groupby_window_assignment_uses_target_name(groupby_window_context):
+    groupby_window_context["roll_mean"] = (
+        groupby_window_context.groupby("g")
+        .rolling(2, order_by="o", min_periods=1)
+        .mean("x")
+    )
+    frame = groupby_window_context.head(10)
+
+    assert "roll_mean" in frame.columns
+    assert "x_rolling_mean_w2_by_g" not in frame.columns
+    assert _sorted_by(frame)["roll_mean"].tolist() == [
+        10.0, 15.0, 25.0, 5.0, 10.0, 20.0,
+    ]
+
+
+def test_groupby_window_multi_agg_assignment_rejected(groupby_window_context):
+    with pytest.raises(
+        OperationError, match="active dataset|exactly one column"
+    ):
+        groupby_window_context["multi"] = (
+            groupby_window_context.groupby("g")
+            .rolling(2, order_by="o")
+            .agg("x", ["sum", "mean"])
+        )
+
+    frame = groupby_window_context.head(10)
+    assert "multi" not in frame.columns
+    assert not [
+        c for c in frame.columns if c.startswith("x_rolling_")
+    ]
 
 
 def test_rolling_sum_values(groupby_window_context):

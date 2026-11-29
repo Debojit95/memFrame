@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from memframe.client import MemFrame
+from memframe.exceptions import OperationError
 from memframe.wrappers.analytix.groupby_stats import GroupByStatsWrapper
 
 
@@ -29,6 +30,35 @@ def groupby_context():
         )
     finally:
         asyncio.run(memframe.aclose())
+
+
+def test_groupby_stats_map_feature_assignment(groupby_context):
+    groupby_context["x_sum"] = groupby_context.groupby("region").sum(
+        "sales", map_feature=True
+    )
+    frame = groupby_context.head(10)
+
+    assert "x_sum" in frame.columns
+    assert "sales_sum" not in frame.columns
+
+
+def test_groupby_stats_without_map_feature_is_not_assignable(groupby_context):
+    with pytest.raises(OperationError):
+        groupby_context["x"] = groupby_context.groupby("region").sum("sales")
+
+    assert "x" not in groupby_context.head(10).columns
+
+
+def test_groupby_stats_multi_agg_assignment_is_rejected(groupby_context):
+    with pytest.raises(OperationError):
+        groupby_context["x"] = groupby_context.groupby("region").agg(
+            {"sales": ["sum", "mean"]}, map_feature=True
+        )
+
+    frame = groupby_context.head(10)
+    assert "x" not in frame.columns
+    assert "sales_sum" not in frame.columns
+    assert "sales_mean" not in frame.columns
 
 
 def test_agg_multi_stat_returns_envelope_with_values(groupby_context):
