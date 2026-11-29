@@ -33,6 +33,18 @@ result = await ctx.aagg(group_cols="region", agg_dict={"sales": ["sum"]})
 result = await ctx.groupby("region").aagg({"sales": ["mean"]})
 ```
 
+Single-stat grouped aggregations with `map_feature=True` add one column to
+the source and can be named with assignment:
+
+```python
+ctx["total_sales"] = ctx.groupby("region").sum("sales", map_feature=True)
+```
+
+Without `map_feature=True` the result is a grouped table, not a column;
+multi-function `.agg(...)` also returns a table. Neither can be assigned.
+Without an assignment the generated column uses the automatic
+`<column>_<stat>` name. See [Column Assignment](../assignment.md).
+
 `groupby` is top-level (`ctx.groupby`, not `ctx.dt.*`) — `dt` is
 reserved for `DateTimeWrapper`.
 

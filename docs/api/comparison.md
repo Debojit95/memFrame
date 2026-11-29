@@ -17,6 +17,15 @@ an upload operation:
 result = ctx.compare("salary >= bonus")
 ```
 
+`compare` generates one boolean column, so it can be named with assignment:
+
+```python
+ctx["high_earner"] = ctx.compare("salary >= bonus")
+```
+
+Without an assignment the automatic `cmp_<col1>_<op>_<col2>` name is used.
+See [Column Assignment](assignment.md).
+
 The lower-level files are implementation details:
 
 - `src/memframe/core/analytix/comparison.py` builds and executes backend-specific SQL

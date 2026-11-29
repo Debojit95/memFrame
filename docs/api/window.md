@@ -34,6 +34,20 @@ expanding = await ctx.aexpanding(column="sales", func="sum", order_by="date")
 smoothed = await ctx.aewm(column="sales", span=3, func="mean", order_by="date")
 ```
 
+Each single-stat window call generates one column, so it can be named with
+assignment:
+
+```python
+ctx["roll_mean"] = ctx.rolling(
+    column="sales", window=7, func="mean", order_by="date"
+)
+ctx["roll_sum"] = ctx.on("sales").rolling(7).sum(order_by="date")
+```
+
+Without an assignment the automatic `<col>_rolling_<stat>_w<win>` name is
+used. A `func` list generates multiple columns and cannot be assigned. See
+[Column Assignment](assignment.md).
+
 `window` is top-level (`ctx.rolling`, not `ctx.dt.*`) — `dt` is reserved
 for `DateTimeWrapper`.
 

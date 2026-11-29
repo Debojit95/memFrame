@@ -47,6 +47,20 @@ result = await ctx.groupby("region").arolling(
     `GroupByWindowStatsWrapper` directly — the same arrangement as
     grouped `event_rate` on the Stats page.
 
+Single-stat grouped windows generate one column and can be named with
+assignment:
+
+```python
+ctx["roll_mean"] = (
+    ctx.groupby("region").rolling(3, order_by="date").mean("sales")
+)
+```
+
+Without an assignment the automatic
+`<col>_rolling_<stat>_w<win>_by_<groups>` name is used. Multi-function
+`.agg(...)` generates several columns and cannot be assigned. See
+[Column Assignment](../assignment.md).
+
 The lower-level files are implementation details:
 
 - `src/memframe/core/analytix/groupby_window/` builds and executes

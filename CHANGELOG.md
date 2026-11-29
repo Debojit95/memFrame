@@ -25,6 +25,10 @@ to [Semantic Versioning](https://semver.org/).
   `map_values`, `filter_valid`, `compress_rare`, `fix_dates`, `clip_dates`)
   are assignable; `to_numeric` converts in place and the table/mask operations
   are not.
+- **Assignment for comparison, window, and grouped outputs**: `compare`,
+  single-stat window and grouped-window calls, and `map_feature=True` grouped
+  statistics can be named with `ctx["name"] = ...`. Multi-function
+  aggregations and grouped tables are not assignable.
 
 ### Changed
 - **Arithmetic APIs**: `target_col` was removed from every arithmetic method.
