@@ -21,6 +21,7 @@ def ctx():
     frame = pd.DataFrame(
         {
             "num": [1.0, None, 3.0, 4.0, 100.0],
+            "grp": ["a", "a", "b", "b", "a"],
             "cat": ["a", "b", "a", "c", "b"],
             "cat2": ["a", "b", "a", "c", "b"],
             "text": ["1", "2", "x", "4", "5"],
@@ -120,6 +121,33 @@ def test_cleaning_assignment_retargets_and_copies_cache(ctx):
     assert response["result_metadata"]["from_cache"] is True
     assert response["generated_cols"] == ["clean2"]
     assert response["_cache"]["assigned"] is True
+
+
+def test_groupby_fillna_assignment_uses_target_name(ctx):
+    ctx["filled"] = ctx.groupby("grp").fillna("num")
+    frame = _frame(ctx)
+
+    assert "filled" in frame.columns
+    assert not [c for c in frame.columns if c.startswith("cleaned_")]
+    assert frame["filled"].notna().all()
+
+
+def test_groupby_fillna_cache_retargets_and_copies(ctx):
+    ctx["f1"] = ctx.groupby("grp").fillna("num")
+    entries = _entries(ctx, "groupby_fillna")
+
+    assert len(entries) == 1
+    assert json.loads(entries[0][1]) == ["f1"]
+    assert json.loads(entries[0][2]) == ["f1"]
+    assert bool(entries[0][3]) is True
+
+    ctx["f2"] = ctx.groupby("grp").fillna("num")
+    entries = _entries(ctx, "groupby_fillna")
+
+    assert len(entries) == 2
+    assert json.loads(entries[1][1]) == ["f2"]
+    assert bool(entries[1][3]) is True
+    assert _frame(ctx)["f1"].tolist() == _frame(ctx)["f2"].tolist()
 
 
 def test_to_numeric_conversion_is_not_assignable(ctx):

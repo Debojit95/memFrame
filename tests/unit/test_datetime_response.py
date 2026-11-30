@@ -224,6 +224,14 @@ def test_datetime_diff_assignment_uses_target_name(datetime_context):
     assert "dt_ts_ts2_diff_hour" not in frame.columns
 
 
+def test_datetime_year_assignment_uses_target_name(datetime_context):
+    datetime_context["year"] = datetime_context.dt.year("ts")
+    frame = datetime_context.head(10)
+
+    assert frame["year"].tolist() == [2022, 2023, 2023]
+    assert "dt_ts_year" not in frame.columns
+
+
 def test_datetime_diff_bad_unit(datetime_context):
     response = DateTimeWrapper(datetime_context).diff("ts", "ts2", unit="fortnight")
     assert response["is_error"] is True

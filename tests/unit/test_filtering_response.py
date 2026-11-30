@@ -6,6 +6,7 @@ import pytest
 from memframe.core.analytix.filter.filter_I import F, SQLContext
 from memframe.core.analytix.filter.filter_II import DataFilteringOps
 from memframe.client import MemFrame
+from memframe.exceptions import OperationError
 from memframe.utils.str_filter_parser import ParseError
 from memframe.wrappers.analytix.filter import FilteringWrapper
 
@@ -202,3 +203,20 @@ def test_filter_categorical_in_clause(filtering_context):
 
     assert response["is_error"] is False
     assert sorted(response["result"]["cat"].tolist()) == ["X", "Z"]
+
+
+def test_filter_flag_assignment_uses_target_name(filtering_context):
+    filtering_context["flag"] = filtering_context.filter(
+        "val_a > 20", create_flag=True
+    )
+    frame = filtering_context.head(10)
+
+    assert frame["flag"].tolist() == [False, False, True, True, True]
+    assert not [c for c in frame.columns if c.startswith("filter_flag")]
+
+
+def test_filter_without_flag_is_not_assignable(filtering_context):
+    with pytest.raises(OperationError):
+        filtering_context["x"] = filtering_context.filter("val_a > 20")
+
+    assert "x" not in filtering_context.head(10).columns
