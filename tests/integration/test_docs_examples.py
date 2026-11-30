@@ -155,7 +155,7 @@ def test_specialized_local_frames(docs_ctx):
         filename="trig",
     )
     trig.asin("ratio")
-    trig.atan2("y", "x", "angle")
+    trig["atan2_angle"] = trig.atan2("y", "x")
 
     epoch = mf.DataFrame(
         pd.DataFrame({"epoch_col": [1704067200, 1704153600]}),
