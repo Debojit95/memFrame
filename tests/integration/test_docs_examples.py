@@ -68,7 +68,7 @@ def test_example_schema(docs_ctx):
 
 
 def test_example_operations(docs_ctx):
-    docs_ctx.add("salary", "bonus", "total_income")
+    docs_ctx["total_income"] = docs_ctx.add("salary", "bonus")
     docs_ctx.fillna("score", method="mean")
     assert docs_ctx.mean("sales") == pytest.approx(30.0)
     assert list(_result(docs_ctx.groupby("region").sum("sales")).columns) == [

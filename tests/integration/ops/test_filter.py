@@ -806,15 +806,15 @@ class TestFilteringOperations:
         ctx2 = uploaded_ctx.memframe.upload_df(df1, "chain_step2")
 
         # Step 2: arithmetic add column using original columns (B and C)
-        step2 = ctx2.add("B", 5, "B_plus_5")
-        final_df = get_result_df(step2)
+        ctx2["B_plus_5"] = ctx2.add("B", 5)
+        final_df = get_result_df(ctx2.head(10))
 
         expected = sample_df.query("B > 10").copy()
         expected["B_plus_5"] = expected["B"] + 5
         assert_frame_equal_loose(final_df, expected)
         self._record_result(
             test_name="chaining",
-            method_call="filter('B > 10') → add('B', 5, 'B_plus_5') chain",
+            method_call="filter('B > 10') → ctx['B_plus_5'] = add('B', 5) chain",
             pandas_call='sample_df.query("B > 10").assign(B_plus_5=lambda d: d["B"] + 5)',
             original_df=sample_df,
             memframe_df=final_df,

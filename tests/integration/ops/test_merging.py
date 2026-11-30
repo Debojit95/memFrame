@@ -846,19 +846,20 @@ class TestMergingOperations:
         res_df = get_result_df(merged_ctx)
         new_ctx = left_ctx.memframe.upload_df(res_df, filename="chain_merge_result")
         # Now perform an addition operation
-        add_result = new_ctx.add("salary", "bonus", "total_comp")
-        add_df = get_result_df(add_result)
+        new_ctx["total_comp"] = new_ctx.add("salary", "bonus")
+        add_df = get_result_df(new_ctx.head(10))
         expected = pd.merge(left_df, right_df, left_on="id", right_on="id", how="inner", suffixes=("_x", "_y"))
         expected["total_comp"] = expected["salary"] + expected["bonus"]
-        # Operation output keeps only arithmetic columns; align expected projection.
-        expected = expected[[c for c in add_df.columns if c in expected.columns]]
+        # Assignment keeps the whole table; compare the shared columns.
+        common = [c for c in add_df.columns if c in expected.columns]
+        expected = expected[common]
         # Compare
         for col in expected.columns:
             if expected[col].dtype == object and col in add_df.columns:
                 add_df[col] = add_df[col].fillna("")
                 expected[col] = expected[col].fillna("")
         pd.testing.assert_frame_equal(
-            normalize_frame(add_df).reset_index(drop=True),
+            normalize_frame(add_df[common]).reset_index(drop=True),
             normalize_frame(expected).reset_index(drop=True),
             check_dtype=False,
         )
