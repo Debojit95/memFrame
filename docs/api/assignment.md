@@ -49,8 +49,10 @@ ctx["scaled"] = ctx.scale("price")
 The operation runs first under its normal automatic name; the assignment then
 adopts that generated column under the requested name. This works for the
 inspect `insert`, cleaning, arithmetic, cumulative, datetime, comparison,
-window, and single-column transform operations. Multi-column and table-level
-operations cannot be assigned (see below).
+window, grouped statistics with `map_feature=True`, and single-column transform
+operations. Multi-column and table-level operations cannot be assigned (see
+below). The optional AI toolkit exposes a model-facing `target_col` argument on
+arithmetic tools; it uses this same adoption path internally.
 
 Async form:
 
@@ -65,7 +67,7 @@ If you do not assign, the existing automatic name is used:
 ```python
 ctx.fillna("score")        # cleaned_score_mean
 ctx.add("a", "b")          # a_add_b
-ctx.cumsum("sales")        # cum_sales_cumsum
+ctx.cumsum("sales")        # cum_sales_sum
 ctx.dt.year("created_at")  # dt_created_at_year
 ctx.compare("a > b")       # cmp_a_gt_b
 ctx.rolling(3).sum("x")    # x_rolling_sum_w3

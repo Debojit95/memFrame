@@ -50,6 +50,8 @@ to [Semantic Versioning](https://semver.org/).
   `ctx["name"] = ctx.dt.diff(...)`, `ctx["name"] = ctx.dt.add_offset(...)`, or
   `ctx["name"] = ctx.datetime_diff(...)`; without an assignment the automatic
   name is used.
+- **Column naming**: no public operation accepts `target_col` anymore. Use
+  `ctx["name"] = ...` assignment; automatic names remain for unassigned calls.
 - **Automatic arithmetic names**: float scalar operands are normalized to
   valid identifiers (for example `score_add__1_5` instead of a dotted name),
   matching the column actually created.
