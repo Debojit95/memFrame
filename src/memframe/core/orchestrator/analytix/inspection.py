@@ -1,9 +1,13 @@
 import json
+import logging
 from typing import Optional, Dict, Any, List
 from memframe.cache import record_call
 from memframe.core.analytix.inspection import GeneralTableOps, make_table_ops
 from memframe.core.analytix._response import fail
 from memframe.core.indexing import assert_user_column, assert_user_columns
+
+
+logger = logging.getLogger("memFrame")
 
 
 class TableOpsOrchestrator:
@@ -182,6 +186,16 @@ class TableOpsOrchestrator:
                     "be assigned"
                 )
             source = generated[0]
+            uploader = getattr(self._memframe, "_uploader", None)
+            view_dropped = False
+            if uploader is not None and data_id and target != source:
+                # The op's cache write refreshes the public view with the
+                # auto-named column. PostgreSQL then refuses to DROP that
+                # column while the view references it; remove the view for the
+                # duration of the adopt and rebuild it afterwards.
+                view = backend.qualify_table(backend.upload_schema, data_id)
+                await backend.execute(f"DROP VIEW IF EXISTS {view}")
+                view_dropped = True
             # ponytail: the adopt statements run under the per-dataset lock but
             # not an explicit transaction (DuckDB rejects a second transaction
             # here after the op's cache write). A failed overwrite can leave the
@@ -193,6 +207,13 @@ class TableOpsOrchestrator:
                 target=target,
                 copy=copy,
             )
+            if view_dropped:
+                try:
+                    await uploader._refresh_public_view(data_id)
+                except Exception as exc:
+                    logger.warning(
+                        "public view refresh failed after assignment: %s", exc
+                    )
             if isinstance(result, dict) and not result.get("is_error"):
                 mutated = bool(result.get("mutates", True))
                 new_epoch = None
@@ -227,10 +248,6 @@ class TableOpsOrchestrator:
                             assigned=True,
                         )
 
-        if isinstance(result, dict) and not result.get("is_error"):
-            uploader = getattr(self._memframe, "_uploader", None)
-            if uploader is not None and data_id:
-                await uploader._refresh_public_view(data_id)
         return result
 
     @record_call(deep_cache=True)
