@@ -48,11 +48,12 @@ ctx["scaled"] = ctx.scale("price")
 
 The operation runs first under its normal automatic name; the assignment then
 adopts that generated column under the requested name. This works for the
-inspect `insert`, cleaning, arithmetic, cumulative, datetime, comparison,
-window, grouped statistics with `map_feature=True`, and single-column transform
-operations. Multi-column and table-level operations cannot be assigned (see
-below). The optional AI toolkit exposes a model-facing `target_col` argument on
-arithmetic tools; it uses this same adoption path internally.
+inspect `insert`, cleaning, grouped fillna, arithmetic, cumulative, datetime,
+comparison, window, grouped statistics with `map_feature=True`, filter flags
+(`create_flag=True`), and single-column transform operations. Multi-column and
+table-level operations cannot be assigned (see below). The optional AI toolkit
+exposes a model-facing `target_col` argument on arithmetic tools; it uses this
+same adoption path internally.
 
 Async form:
 

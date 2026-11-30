@@ -178,13 +178,20 @@ result = await ctx.dt.ayear("event_time")
 result = await ctx.dt.amonth("date")
 ```
 
+Assign the result to name it:
+
+```python
+ctx["year"] = ctx.dt.year("event_time")
+```
+
+Without an assignment the automatic `dt_<column>_<field>` name is used (e.g.
+`dt_event_time_year`). See [Column Assignment](assignment.md).
+
 Parameters:
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `column` | `str` | Datetime column. |
-
-Generated columns are named `dt_<column>_<field>` (e.g. `dt_event_time_year`).
 
 ## Rounding
 

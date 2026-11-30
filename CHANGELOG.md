@@ -33,6 +33,11 @@ to [Semantic Versioning](https://semver.org/).
   encoders, and single-column `map` outputs can be named with assignment.
   Multi-column `poly` (`degree > 2`), `onehot`, `get_dummies`,
   `cyclical_encode`, and multi-column `map` are not assignable.
+- **Assignment for grouped fillna and filter flags**:
+  `ctx["name"] = ctx.groupby(...).fillna(...)` and
+  `ctx["name"] = ctx.filter(..., create_flag=True)` adopt their generated
+  columns. Filters without `create_flag=True` only select rows and are not
+  assignable.
 
 ### Changed
 - **Arithmetic APIs**: `target_col` was removed from every arithmetic method.

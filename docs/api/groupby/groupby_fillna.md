@@ -15,9 +15,18 @@ result = ctx.groupby("region").fillna("score", method="mean")
 result = await ctx.groupby("region").afillna("score", method="mean")
 ```
 
-The filled `<column>_<method>_filled` column is written into the source
+The filled `cleaned_<column>_<method>_filled` column is written into the source
 dataset. Repeated calls are cached as a source **ref**; no group/cache copy is
 created.
+
+Name the filled column with assignment:
+
+```python
+ctx["score_filled"] = ctx.groupby("region").fillna("score", method="mean")
+```
+
+Without an assignment the automatic `cleaned_<column>_<method>_filled` name is
+used. See [Column Assignment](../assignment.md).
 
 Parameters:
 

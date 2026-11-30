@@ -110,6 +110,16 @@ print(ctx.head(n=10))
 # 3   55000  active                        True
 ```
 
+Name the flag column with assignment:
+
+```python
+ctx["high_salary"] = ctx.filter("salary >= 50000", create_flag=True)
+```
+
+Without an assignment the query-derived `filter_flag_<query>` name is used.
+Filters without `create_flag=True` only select rows and cannot be assigned.
+See [Column Assignment](assignment.md).
+
 Rules:
 
 - The flag is only written for a **proper subset**. Empty and full-table
