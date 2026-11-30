@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-11-30
+
 ### Added
 - **Column assignment**: `ctx["name"] = value` (via `ContextManager.__setitem__`)
   creates or overwrites a column. `insert`/`ainsert` now accept a scalar
