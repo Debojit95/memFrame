@@ -6,6 +6,31 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Index capability discovery**: `ctx.index_capabilities()` /
+  `aindex_capabilities()` reports the backend's accepted `index_type` values,
+  per-type feature support, and flags such as `physical_order_by`,
+  `zonemap_automatic`, and ClickHouse `projection_index_supported`.
+- **Canonical `index_type`**: `index_type` is now the common index vocabulary on
+  every backend. PostgreSQL accepts `btree`, `hash`, `gin`, `gist`, `spgist`,
+  `brin` (with `method` kept as a deprecated alias); DuckDB accepts `art` and
+  `auto`; ClickHouse accepts `projection` plus the skipping types. Passing
+  conflicting `index_type`/`method` values raises an `OperationError`.
+- **PostgreSQL expression indexes**: `create_index(expression=...)` creates an
+  expression index; `columns` and `expression` are mutually exclusive.
+  `analyze=True` runs `ANALYZE` after creation.
+- **Index metadata**: `list_indexes()` rows now include `backend`,
+  `index_type`, `columns`, `expression`, `include`, `unique`, `valid`,
+  `definition`, `source`, and `droppable` for every backend.
+
+### Fixed
+- **Expression index name collisions**: generated names use an expression slug
+  plus a short hash instead of the shared `_skip_idx` fallback.
+- **PostgreSQL validation**: `unique=True` requires `btree`, `INCLUDE` is
+  limited to `btree`/`gist`/`spgist`, and `spgist` is now accepted.
+- **ClickHouse `set(N)` validation**: `set` without a positive `N`
+  (`set`, `set(0)`) returns a clear error with an example.
+
 ## [0.19.0] - 2026-11-30
 
 ### Added
