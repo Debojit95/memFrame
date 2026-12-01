@@ -1,4 +1,4 @@
-# Immutable Dataset Index
+# Internal Row Index (`_mf_idx`)
 
 Source: `src/memframe/core/indexing.py`
 
