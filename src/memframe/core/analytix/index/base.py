@@ -19,6 +19,10 @@ from memframe.utils.helper import SQLIdentifierSanitizer
 class DataIndexOps:
     backend = ""
     index_name_limit = 255
+    default_index_type = ""
+    index_types: Dict[str, Dict[str, Any]] = {}
+    features: Dict[str, bool] = {}
+    notes = ""
 
     def __init__(self, db):
         self.db = db
@@ -83,6 +87,48 @@ class DataIndexOps:
     @staticmethod
     def _ok(message: str, result: Any, **extra: Any) -> Dict[str, Any]:
         return ok(message, result=result, **extra)
+
+    async def capabilities(self) -> Dict[str, Any]:
+        """Return the backend's index capabilities."""
+        return {
+            "backend": self.backend,
+            "server_version": await self._server_version_string(),
+            "default_index_type": self.default_index_type,
+            "index_types": self.index_types,
+            "supports": self.features,
+            "notes": self.notes,
+        }
+
+    async def _server_version_string(self) -> Optional[str]:
+        try:
+            return str(await self.db.fetchval("SELECT version()"))
+        except Exception:
+            return None
+
+    def _normalize_index_type(
+        self, index_type: Optional[str], method: Optional[str]
+    ) -> tuple[Optional[str], Optional[Dict[str, Any]]]:
+        """Resolve ``index_type``/``method`` to one canonical, lower-case value."""
+        if index_type is not None and method is not None:
+            if str(index_type).strip().lower() != str(method).strip().lower():
+                return None, fail(
+                    f"index_type={index_type!r} and method={method!r} disagree; "
+                    "pass only one"
+                )
+        value = index_type if index_type is not None else method
+        if value is None or not str(value).strip():
+            return self.default_index_type, None
+        return str(value).strip().lower(), None
+
+    def _unsupported_index_type(self, value: str) -> Dict[str, Any]:
+        names = ", ".join(
+            f"{name}{' (default)' if spec.get('default') else ''}"
+            for name, spec in self.index_types.items()
+        )
+        return fail(
+            f"Unsupported index type {value!r} for {self.backend}; "
+            f"choose from: {names}"
+        )
 
     async def create_index(self, *args, **kwargs) -> Dict[str, Any]:
         raise NotImplementedError

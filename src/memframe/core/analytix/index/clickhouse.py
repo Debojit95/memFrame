@@ -18,6 +18,48 @@ class ClickHouseIndexOps(DataIndexOps):
 
     backend = "clickhouse"
     index_name_limit = 255
+    default_index_type = "projection"
+    PROJECTION_INDEX_MIN_VERSION = (25, 5)
+    index_types = {
+        "projection": {
+            "supports": ["expression", "materialize"],
+            "default": True,
+            "min_version": "25.5",
+        },
+        "minmax": {"supports": ["expression", "materialize", "granularity"]},
+        "set": {
+            "supports": ["expression", "materialize", "granularity"],
+            "example": "set(100)",
+        },
+        "bloom_filter": {
+            "supports": ["expression", "materialize", "granularity"],
+        },
+        "ngrambf_v1": {
+            "supports": ["expression", "materialize", "granularity"],
+            "example": "ngrambf_v1(3, 256, 2, 0)",
+        },
+        "tokenbf_v1": {
+            "supports": ["expression", "materialize", "granularity"],
+            "example": "tokenbf_v1(10240, 3, 0)",
+        },
+        "text": {"supports": ["expression", "materialize", "granularity"]},
+    }
+    features = {
+        "secondary_index": False,
+        "unique": False,
+        "expression": True,
+        "partial": False,
+        "covering": False,
+        "concurrently": False,
+        "data_skipping": True,
+        "projection": True,
+        "physical_order_by": True,
+        "zonemap_automatic": False,
+    }
+    notes = (
+        "ClickHouse projects/skips data instead of secondary indexes; "
+        "ORDER BY is the sparse primary index and changes via set_order_by()."
+    )
 
     _MERGETREE_ENGINES = {
         "MergeTree",
@@ -50,6 +92,17 @@ class ClickHouseIndexOps(DataIndexOps):
             except Exception:
                 self._server_version_cache = ()
         return self._server_version_cache
+
+    async def capabilities(self) -> Dict[str, Any]:
+        data = await super().capabilities()
+        version = await self._server_version()
+        data["projection_index_min_version"] = list(
+            self.PROJECTION_INDEX_MIN_VERSION
+        )
+        data["projection_index_supported"] = (
+            not version or version >= self.PROJECTION_INDEX_MIN_VERSION
+        )
+        return data
 
     async def _projections(
         self, table: str, schema: str
@@ -108,8 +161,10 @@ class ClickHouseIndexOps(DataIndexOps):
             if options.get(key) not in (None, False):
                 return self._error(f"ClickHouse does not support '{key}' for indexes")
 
-        kind = (index_type or "").strip().lower()
-        if kind in ("", "projection", "projection_index"):
+        kind, error = self._normalize_index_type(index_type, None)
+        if error:
+            return error
+        if kind in ("projection", "projection_index"):
             if granularity not in (None, 1):
                 return self._error(
                     "granularity applies only to ClickHouse skipping indexes"
@@ -123,6 +178,23 @@ class ClickHouseIndexOps(DataIndexOps):
                 if_not_exists=if_not_exists,
                 materialize=materialize,
             )
+        if kind == "order_by":
+            return self._error(
+                "index_type='order_by' is a physical table rebuild; "
+                "use set_order_by() instead"
+            )
+        if kind == "set" or kind.startswith("set("):
+            if not re.match(r"^set\([1-9]\d*\)$", kind, re.IGNORECASE):
+                return self._error(
+                    "set indexes need a positive N, e.g. index_type='set(100)'"
+                )
+        elif kind not in {"minmax", "bloom_filter", "text"} and not re.match(
+            r"^(ngrambf_v1|tokenbf_v1)\(\d+\s*,\s*\d+\s*,\s*\d+"
+            r"(?:\s*,\s*\d+)?\)$",
+            kind,
+            re.IGNORECASE,
+        ):
+            return self._unsupported_index_type(kind)
         return await self._create_skipping_index(
             table,
             schema,
@@ -130,7 +202,7 @@ class ClickHouseIndexOps(DataIndexOps):
             name=name,
             if_not_exists=if_not_exists,
             expression=expression,
-            index_type=index_type,
+            index_type=kind,
             granularity=granularity,
             materialize=materialize,
         )
@@ -267,7 +339,7 @@ class ClickHouseIndexOps(DataIndexOps):
         materialize: bool = True,
     ) -> Dict[str, Any]:
         version = await self._server_version()
-        if version and version < (25, 5):
+        if version and version < self.PROJECTION_INDEX_MIN_VERSION:
             return self._error(
                 "Projection indexes require ClickHouse >= 25.5; "
                 "pass index_type='minmax'/'bloom_filter' for a skipping index "

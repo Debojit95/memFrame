@@ -10,6 +10,37 @@ class PostgresIndexOps(DataIndexOps):
 
     backend = "postgres"
     index_name_limit = 63
+    default_index_type = "btree"
+    index_types = {
+        "btree": {
+            "supports": [
+                "unique", "expression", "where", "include", "concurrently",
+                "analyze",
+            ],
+            "default": True,
+        },
+        "hash": {"supports": ["expression", "where", "concurrently"]},
+        "gin": {"supports": ["expression", "where", "concurrently"]},
+        "gist": {"supports": ["expression", "where", "include", "concurrently"]},
+        "spgist": {"supports": ["expression", "where", "include", "concurrently"]},
+        "brin": {"supports": ["expression", "where", "concurrently"]},
+    }
+    features = {
+        "secondary_index": True,
+        "unique": True,
+        "expression": True,
+        "partial": True,
+        "covering": True,
+        "concurrently": True,
+        "data_skipping": False,
+        "projection": False,
+        "physical_order_by": False,
+        "zonemap_automatic": False,
+    }
+    notes = (
+        "PostgreSQL secondary indexes; use BRIN for large append-only data "
+        "and GIN for JSON/array/full-text predicates."
+    )
     _METHODS = {"btree", "hash", "gin", "gist", "spgist", "brin"}
     _INCLUDE_METHODS = {"btree", "gist", "spgist"}
 
@@ -93,7 +124,6 @@ class PostgresIndexOps(DataIndexOps):
     ) -> Dict[str, Any]:
         unsupported = {
             "expression": options.get("expression") is not None,
-            "index_type": options.get("index_type") is not None,
             "granularity": options.get("granularity") not in (None, 1),
             "materialize": options.get("materialize") not in (None, True),
         }
@@ -107,12 +137,14 @@ class PostgresIndexOps(DataIndexOps):
         if invalid:
             return invalid
 
-        method_sql = (method or "").strip().lower()
-        if method_sql and method_sql not in self._METHODS:
-            return self._error(
-                f"Unsupported index method '{method}' "
-                f"(choose from {', '.join(sorted(self._METHODS))})"
-            )
+        method_value, error = self._normalize_index_type(
+            options.get("index_type"), method
+        )
+        if error:
+            return error
+        method_sql = (method_value or "").strip().lower()
+        if method_sql not in self._METHODS:
+            return self._unsupported_index_type(method_sql)
         if unique and method_sql and method_sql != "btree":
             return self._error(
                 "UNIQUE indexes require the btree method; "

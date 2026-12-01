@@ -84,6 +84,11 @@ class IndexOrchestrator:
         table, schema = await self._get_context()
         return await ops.list_indexes(table, schema)
 
+    async def index_capabilities(self) -> Dict[str, Any]:
+        """Describe the backend's index types and feature support."""
+        ops = await self._ensure_ops()
+        return await ops.capabilities()
+
     async def set_order_by(
         self,
         columns: Optional[List[str]] = None,

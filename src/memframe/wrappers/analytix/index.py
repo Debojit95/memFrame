@@ -123,6 +123,18 @@ class IndexWrapper(IndexOrchestrator):
         return await self.alist_indexes()
 
     # ------------------------------------------------------------------
+    # capabilities
+    # ------------------------------------------------------------------
+    async def aindex_capabilities(self) -> Dict[str, Any]:
+        """Asynchronously describe the backend's index capabilities."""
+        return await super().index_capabilities()
+
+    @async_to_sync
+    async def index_capabilities(self) -> Dict[str, Any]:
+        """Synchronously describe the backend's index capabilities."""
+        return await self.aindex_capabilities()
+
+    # ------------------------------------------------------------------
     # ClickHouse physical ORDER BY rebuild
     # ------------------------------------------------------------------
     async def aset_order_by(

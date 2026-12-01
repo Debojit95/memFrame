@@ -12,6 +12,27 @@ class DuckDBIndexOps(DataIndexOps):
 
     backend = "duckdb"
     index_name_limit = 255
+    default_index_type = "art"
+    index_types = {
+        "art": {"supports": ["unique"], "default": True},
+        "auto": {"supports": ["unique"], "alias": "art"},
+    }
+    features = {
+        "secondary_index": True,
+        "unique": True,
+        "expression": False,
+        "partial": False,
+        "covering": False,
+        "concurrently": False,
+        "data_skipping": False,
+        "projection": False,
+        "physical_order_by": False,
+        "zonemap_automatic": True,
+    }
+    notes = (
+        "DuckDB creates ART indexes; min-max/zonemap indexes are automatic "
+        "and cannot be created or listed."
+    )
 
     async def _index_rows(
         self, schema: str, table: Optional[str] = None
@@ -71,13 +92,18 @@ class DuckDBIndexOps(DataIndexOps):
             "where": options.get("where") is not None,
             "include": options.get("include") is not None,
             "concurrently": bool(options.get("concurrently")),
-            "index_type": options.get("index_type") is not None,
             "granularity": options.get("granularity") not in (None, 1),
             "materialize": options.get("materialize") not in (None, True),
         }
         for key, is_set in unsupported.items():
             if is_set:
                 return self._unsupported(key)
+
+        kind, error = self._normalize_index_type(options.get("index_type"), None)
+        if error:
+            return error
+        if kind not in ("art", "auto"):
+            return self._unsupported_index_type(kind)
 
         cols = self._as_columns(columns)
         available = await self._available_columns(table, schema)

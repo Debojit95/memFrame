@@ -35,6 +35,24 @@ def indexed_ctx(connected_memframe):
             pass
 
 
+def test_index_capabilities(indexed_ctx, backend_config):
+    caps = indexed_ctx.index_capabilities()
+    backend = backend_config["backend"]
+
+    assert caps["backend"] == backend
+    assert caps["default_index_type"] in caps["index_types"]
+    if backend == "duckdb":
+        assert set(caps["index_types"]) == {"art", "auto"}
+        assert caps["supports"]["zonemap_automatic"] is True
+    elif backend == "postgres":
+        assert "spgist" in caps["index_types"]
+        assert caps["supports"]["partial"] is True
+    else:
+        assert caps["supports"]["projection"] is True
+        assert caps["supports"]["physical_order_by"] is True
+        assert "projection_index_supported" in caps
+
+
 def test_create_list_drop(indexed_ctx, backend_config):
     backend = backend_config["backend"]
 

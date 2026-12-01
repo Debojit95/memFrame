@@ -424,7 +424,7 @@
   ],
   [
    "execute",
-   "CREATE INDEX CONCURRENTLY IF NOT EXISTS \"idx\" ON \"s\".\"t\" (\"id\")",
+   "CREATE INDEX CONCURRENTLY IF NOT EXISTS \"idx\" ON \"s\".\"t\" USING btree (\"id\")",
    []
   ],
   [
@@ -447,7 +447,7 @@
   ],
   [
    "execute",
-   "CREATE INDEX IF NOT EXISTS \"idx\" ON \"s\".\"t\" (\"id\") INCLUDE (\"name\") WHERE id > 1",
+   "CREATE INDEX IF NOT EXISTS \"idx\" ON \"s\".\"t\" USING btree (\"id\") INCLUDE (\"name\") WHERE id > 1",
    []
   ],
   [

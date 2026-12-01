@@ -114,6 +114,29 @@ def test_set_order_by_is_clickhouse_only(ctx):
         ctx.set_order_by(columns=["id"])
 
 
+def test_index_capabilities(ctx):
+    caps = ctx.index_capabilities()
+
+    assert caps["backend"] == "duckdb"
+    assert caps["default_index_type"] == "art"
+    assert set(caps["index_types"]) == {"art", "auto"}
+    assert caps["supports"]["zonemap_automatic"] is True
+    assert caps["supports"]["secondary_index"] is True
+
+
+def test_duckdb_index_type_alias(ctx):
+    for kind in ("art", "auto"):
+        created = ctx.create_index(
+            columns=["id"], name=f"idx_{kind}", index_type=kind
+        )
+        assert created["index_type"] == "art"
+
+
+def test_duckdb_unsupported_index_type(ctx):
+    with pytest.raises(OperationError, match="choose from"):
+        ctx.create_index(columns=["id"], index_type="btree")
+
+
 def test_async_twins():
     async def run():
         memframe = MemFrame(
@@ -130,6 +153,8 @@ def test_async_twins():
             assert any(
                 row["name"] == "idx_async" for row in await ctx.alist_indexes()
             )
+            caps = await ctx.aindex_capabilities()
+            assert caps["backend"] == "duckdb"
             assert (await ctx.adrop_index("idx_async"))["dropped"] is True
         finally:
             await memframe.aclose()
