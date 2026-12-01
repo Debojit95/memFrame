@@ -198,7 +198,7 @@ class ClickHouseIndexOps(DataIndexOps):
                 if if_not_exists:
                     return self._ok(
                         f"Index '{index_name}' already exists",
-                        self._row(row),
+                        self._row(row, schema, table),
                     )
                 return self._error(
                     f"Index '{index_name}' already exists on '{table}'"
@@ -230,7 +230,7 @@ class ClickHouseIndexOps(DataIndexOps):
             if row["name"] == index_name:
                 return self._ok(
                     f"Created index '{index_name}' on '{table}'",
-                    self._row(row),
+                    self._row(row, schema, table),
                 )
         return self._ok(
             f"Created index '{index_name}' on '{table}'",
@@ -238,14 +238,21 @@ class ClickHouseIndexOps(DataIndexOps):
                 "name": index_name,
                 "schema": schema,
                 "table": table,
+                "backend": "clickhouse",
+                "index_type": index_type,
                 "columns": cols,
                 "expression": expression or (cols[0] if cols else None),
+                "include": [],
+                "unique": False,
+                "valid": True,
                 "type": index_type,
                 "granularity": granularity,
                 "materialized": materialize,
+                "definition": (
+                    f"{index_expr} TYPE {index_type} GRANULARITY {granularity}"
+                ),
                 "source": "skipping",
                 "droppable": True,
-                "backend": "clickhouse",
             },
         )
 
@@ -431,22 +438,31 @@ class ClickHouseIndexOps(DataIndexOps):
         ]
 
         rows = await self._skipping_indexes(table, schema)
-        result.extend(self._row(row) for row in rows)
+        result.extend(self._row(row, schema, table) for row in rows)
 
         meta = await self._table_meta(table, schema)
         if meta:
+            sorting_key = meta.get("sorting_key")
+            columns = self._key_columns(sorting_key)
             result.append(
                 {
                     "name": None,
                     "schema": schema,
                     "table": table,
+                    "backend": "clickhouse",
+                    "index_type": "order_by",
+                    "columns": columns,
+                    "expression": None if columns else (sorting_key or None),
+                    "include": [],
+                    "unique": False,
+                    "valid": True,
                     "source": "order_by",
                     "engine": meta.get("engine"),
-                    "sorting_key": meta.get("sorting_key"),
+                    "sorting_key": sorting_key,
                     "primary_key": meta.get("primary_key"),
                     "partition_key": meta.get("partition_key"),
+                    "definition": None,
                     "droppable": False,
-                    "backend": "clickhouse",
                 }
             )
         return self._ok(f"Indexes on '{table}'", result)
@@ -607,35 +623,77 @@ class ClickHouseIndexOps(DataIndexOps):
         )
 
     @staticmethod
-    def _row(row: Dict[str, Any]) -> Dict[str, Any]:
+    def _key_columns(value: Any) -> Optional[List[str]]:
+        """Return plain sorting-key column names, or None for expressions."""
+        if isinstance(value, (list, tuple)):
+            tokens = [str(v).strip().strip("`\"") for v in value]
+        else:
+            text = str(value or "").strip()
+            if not text or text == "tuple()":
+                return None
+            if text.startswith("tuple(") and text.endswith(")"):
+                text = text[6:-1]
+            tokens = [t.strip().strip("`\"") for t in text.split(",")]
+        if tokens and all(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", t) for t in tokens):
+            return tokens
+        return None
+
+    @classmethod
+    def _row(
+        cls,
+        row: Dict[str, Any],
+        schema: Optional[str] = None,
+        table: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        index_type = row.get("type_full")
         return {
             "name": row["name"],
-            "type": row.get("type_full"),
+            "schema": schema,
+            "table": table,
+            "backend": "clickhouse",
+            "index_type": index_type,
+            "columns": None,
             "expression": row.get("expr"),
+            "include": [],
+            "unique": False,
+            "valid": True,
+            "type": index_type,
             "granularity": row.get("granularity"),
+            "definition": (
+                f"{row.get('expr')} TYPE {index_type} "
+                f"GRANULARITY {row.get('granularity')}"
+            ),
             "source": "skipping",
             "droppable": True,
-            "backend": "clickhouse",
         }
 
-    @staticmethod
+    @classmethod
     def _projection_row(
+        cls,
         row: Dict[str, Any],
         schema: Optional[str] = None,
         table: Optional[str] = None,
     ) -> Dict[str, Any]:
         query = str(row.get("query") or "")
         is_index = "_part_offset" in query or query.strip().upper().startswith("INDEX")
+        columns = cls._key_columns(row.get("sorting_key"))
+        sorting_key = row.get("sorting_key")
         return {
             "name": row["name"],
             "schema": schema,
             "table": table,
+            "backend": "clickhouse",
+            "index_type": "projection",
+            "columns": columns,
+            "expression": None if columns else (sorting_key or None),
+            "include": [],
+            "unique": False,
+            "valid": True,
             "source": "projection_index" if is_index else "projection",
             "projection_type": row.get("type"),
-            "sorting_key": row.get("sorting_key"),
+            "sorting_key": sorting_key,
             "definition": query,
             "droppable": True,
-            "backend": "clickhouse",
         }
 
     @staticmethod

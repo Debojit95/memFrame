@@ -5,6 +5,7 @@ import pytest
 
 from memframe.exceptions import OperationError
 from memframe.client import MemFrame
+from memframe.core.analytix.index import DuckDBIndexOps
 
 
 @pytest.fixture
@@ -45,6 +46,26 @@ def test_generated_index_name(ctx):
     created = ctx.create_index(columns=["id"])
 
     assert created["name"].endswith("_id_idx")
+
+
+def test_expression_index_names_are_distinct():
+    ops = DuckDBIndexOps(None)
+    first = ops._resolve_name(None, "events", [], "lower(name)")
+    second = ops._resolve_name(None, "events", [], "upper(name)")
+
+    assert first != second
+    assert ops._resolve_name(None, "events", [], "lower(name)") == first
+    assert len(first) <= ops.index_name_limit
+
+
+def test_duckdb_list_reports_columns(ctx):
+    ctx.create_index(columns=["id", "name"], name="idx_id_name")
+
+    row = next(r for r in ctx.list_indexes() if r["name"] == "idx_id_name")
+    assert row["columns"] == ["id", "name"]
+    assert row["index_type"] == "art"
+    assert row["valid"] is True
+    assert row["expression"] is None
 
 
 def test_unique_index_rejects_duplicate_data():

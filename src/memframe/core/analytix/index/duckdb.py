@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List, Optional
 
 from memframe.core.analytix.index.base import DataIndexOps
@@ -16,7 +17,8 @@ class DuckDBIndexOps(DataIndexOps):
         self, schema: str, table: Optional[str] = None
     ) -> List[Dict[str, Any]]:
         sql = (
-            "SELECT schema_name, index_name, table_name, is_unique, sql "
+            "SELECT schema_name, index_name, table_name, is_unique, is_primary, "
+            "expressions, sql "
             "FROM duckdb_indexes() WHERE schema_name = ?"
         )
         args: List[Any] = [schema]
@@ -28,16 +30,29 @@ class DuckDBIndexOps(DataIndexOps):
 
     @staticmethod
     def _row(row: Dict[str, Any]) -> Dict[str, Any]:
+        raw = str(row.get("expressions") or "").strip()
+        tokens = (
+            [t.strip().strip("\"'`") for t in raw.strip("[]").split(",")]
+            if raw
+            else []
+        )
+        simple = bool(tokens) and all(
+            re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", t) for t in tokens
+        )
         return {
             "name": row["index_name"],
             "schema": row["schema_name"],
             "table": row["table_name"],
-            "columns": None,
-            "unique": bool(row["is_unique"]),
-            "definition": row["sql"],
-            "source": "index",
-            "droppable": True,
             "backend": "duckdb",
+            "index_type": "art",
+            "columns": tokens if simple else None,
+            "expression": None if simple else (raw or None),
+            "include": [],
+            "unique": bool(row["is_unique"]),
+            "valid": True,
+            "definition": row["sql"],
+            "source": "constraint" if row.get("is_primary") else "index",
+            "droppable": not row.get("is_primary", False),
         }
 
     async def create_index(
@@ -111,12 +126,16 @@ class DuckDBIndexOps(DataIndexOps):
                 "name": index_name,
                 "schema": schema,
                 "table": table,
+                "backend": "duckdb",
+                "index_type": "art",
                 "columns": cols,
+                "expression": None,
+                "include": [],
                 "unique": unique,
+                "valid": True,
                 "definition": sql,
                 "source": "index",
                 "droppable": True,
-                "backend": "duckdb",
             },
         )
 
@@ -181,13 +200,17 @@ class DuckDBIndexOps(DataIndexOps):
                     "name": row.get("constraint_name"),
                     "schema": schema,
                     "table": table,
+                    "backend": "duckdb",
+                    "index_type": "art",
                     "columns": list(row.get("constraint_column_names") or []),
+                    "expression": None,
+                    "include": [],
                     "unique": True,
+                    "valid": True,
                     "definition": None,
                     "source": "constraint",
                     "constraint_type": row.get("constraint_type"),
                     "droppable": False,
-                    "backend": "duckdb",
                 }
             )
         return self._ok(f"Indexes on '{table}'", result)

@@ -59,7 +59,15 @@ class DataIndexOps:
     ) -> str:
         if name:
             return self._fit_name(name)
-        suffix = "_".join(columns) if columns else "skip"
+        if columns:
+            suffix = "_".join(columns)
+        elif expression is not None and str(expression).strip():
+            text = str(expression).strip()
+            slug = re.sub(r"[^0-9A-Za-z]+", "_", text).strip("_").lower()
+            digest = hashlib.sha1(text.encode("utf-8")).hexdigest()[:8]
+            suffix = f"{slug[:24] or 'expr'}_{digest}"
+        else:
+            suffix = "expr"
         return self._fit_name(f"{table}_{suffix}_idx")
 
     def _validate_columns(

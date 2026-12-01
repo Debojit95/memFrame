@@ -317,7 +317,7 @@
  "duckdb_create": [
   [
    "fetch",
-   "SELECT schema_name, index_name, table_name, is_unique, sql FROM duckdb_indexes() WHERE schema_name = ? ORDER BY index_name",
+   "SELECT schema_name, index_name, table_name, is_unique, is_primary, expressions, sql FROM duckdb_indexes() WHERE schema_name = ? ORDER BY index_name",
    [
     "s"
    ]
@@ -329,7 +329,7 @@
   ],
   [
    "fetch",
-   "SELECT schema_name, index_name, table_name, is_unique, sql FROM duckdb_indexes() WHERE schema_name = ? AND table_name = ? ORDER BY index_name",
+   "SELECT schema_name, index_name, table_name, is_unique, is_primary, expressions, sql FROM duckdb_indexes() WHERE schema_name = ? AND table_name = ? ORDER BY index_name",
    [
     "s",
     "t"
@@ -339,7 +339,7 @@
  "duckdb_create_unique": [
   [
    "fetch",
-   "SELECT schema_name, index_name, table_name, is_unique, sql FROM duckdb_indexes() WHERE schema_name = ? ORDER BY index_name",
+   "SELECT schema_name, index_name, table_name, is_unique, is_primary, expressions, sql FROM duckdb_indexes() WHERE schema_name = ? ORDER BY index_name",
    [
     "s"
    ]
@@ -351,7 +351,7 @@
   ],
   [
    "fetch",
-   "SELECT schema_name, index_name, table_name, is_unique, sql FROM duckdb_indexes() WHERE schema_name = ? AND table_name = ? ORDER BY index_name",
+   "SELECT schema_name, index_name, table_name, is_unique, is_primary, expressions, sql FROM duckdb_indexes() WHERE schema_name = ? AND table_name = ? ORDER BY index_name",
    [
     "s",
     "t"
@@ -361,7 +361,7 @@
  "duckdb_drop": [
   [
    "fetch",
-   "SELECT schema_name, index_name, table_name, is_unique, sql FROM duckdb_indexes() WHERE schema_name = ? ORDER BY index_name",
+   "SELECT schema_name, index_name, table_name, is_unique, is_primary, expressions, sql FROM duckdb_indexes() WHERE schema_name = ? ORDER BY index_name",
    [
     "s"
    ]
@@ -375,7 +375,7 @@
  "duckdb_list": [
   [
    "fetch",
-   "SELECT schema_name, index_name, table_name, is_unique, sql FROM duckdb_indexes() WHERE schema_name = ? AND table_name = ? ORDER BY index_name",
+   "SELECT schema_name, index_name, table_name, is_unique, is_primary, expressions, sql FROM duckdb_indexes() WHERE schema_name = ? AND table_name = ? ORDER BY index_name",
    [
     "s",
     "t"
@@ -393,7 +393,7 @@
  "postgres_create": [
   [
    "fetch",
-   "SELECT i.relname AS index_name, t.relname AS table_name, ix.indisunique AS is_unique, ix.indisvalid AS is_valid, am.amname AS method, pg_get_indexdef(ix.indexrelid) AS definition, con.contype AS constraint_type FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_am am ON am.oid = i.relam LEFT JOIN pg_constraint con ON con.conindid = ix.indexrelid WHERE n.nspname = $1 AND i.relname = $2 ORDER BY i.relname",
+   "SELECT i.relname AS index_name, t.relname AS table_name, ix.indisunique AS is_unique, ix.indisvalid AS is_valid, am.amname AS method, pg_get_indexdef(ix.indexrelid) AS definition, pg_get_expr(ix.indexprs, ix.indrelid) AS expression, con.contype AS constraint_type, (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum WHERE k.ord <= ix.indnkeyatts) AS key_columns, (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum WHERE k.ord > ix.indnkeyatts) AS include_columns FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_am am ON am.oid = i.relam LEFT JOIN pg_constraint con ON con.conindid = ix.indexrelid WHERE n.nspname = $1 AND i.relname = $2 ORDER BY i.relname",
    [
     "s",
     "idx"
@@ -406,7 +406,7 @@
   ],
   [
    "fetch",
-   "SELECT i.relname AS index_name, t.relname AS table_name, ix.indisunique AS is_unique, ix.indisvalid AS is_valid, am.amname AS method, pg_get_indexdef(ix.indexrelid) AS definition, con.contype AS constraint_type FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_am am ON am.oid = i.relam LEFT JOIN pg_constraint con ON con.conindid = ix.indexrelid WHERE n.nspname = $1 AND i.relname = $2 ORDER BY i.relname",
+   "SELECT i.relname AS index_name, t.relname AS table_name, ix.indisunique AS is_unique, ix.indisvalid AS is_valid, am.amname AS method, pg_get_indexdef(ix.indexrelid) AS definition, pg_get_expr(ix.indexprs, ix.indrelid) AS expression, con.contype AS constraint_type, (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum WHERE k.ord <= ix.indnkeyatts) AS key_columns, (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum WHERE k.ord > ix.indnkeyatts) AS include_columns FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_am am ON am.oid = i.relam LEFT JOIN pg_constraint con ON con.conindid = ix.indexrelid WHERE n.nspname = $1 AND i.relname = $2 ORDER BY i.relname",
    [
     "s",
     "idx"
@@ -416,7 +416,7 @@
  "postgres_create_concurrent": [
   [
    "fetch",
-   "SELECT i.relname AS index_name, t.relname AS table_name, ix.indisunique AS is_unique, ix.indisvalid AS is_valid, am.amname AS method, pg_get_indexdef(ix.indexrelid) AS definition, con.contype AS constraint_type FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_am am ON am.oid = i.relam LEFT JOIN pg_constraint con ON con.conindid = ix.indexrelid WHERE n.nspname = $1 AND i.relname = $2 ORDER BY i.relname",
+   "SELECT i.relname AS index_name, t.relname AS table_name, ix.indisunique AS is_unique, ix.indisvalid AS is_valid, am.amname AS method, pg_get_indexdef(ix.indexrelid) AS definition, pg_get_expr(ix.indexprs, ix.indrelid) AS expression, con.contype AS constraint_type, (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum WHERE k.ord <= ix.indnkeyatts) AS key_columns, (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum WHERE k.ord > ix.indnkeyatts) AS include_columns FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_am am ON am.oid = i.relam LEFT JOIN pg_constraint con ON con.conindid = ix.indexrelid WHERE n.nspname = $1 AND i.relname = $2 ORDER BY i.relname",
    [
     "s",
     "idx"
@@ -429,7 +429,7 @@
   ],
   [
    "fetch",
-   "SELECT i.relname AS index_name, t.relname AS table_name, ix.indisunique AS is_unique, ix.indisvalid AS is_valid, am.amname AS method, pg_get_indexdef(ix.indexrelid) AS definition, con.contype AS constraint_type FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_am am ON am.oid = i.relam LEFT JOIN pg_constraint con ON con.conindid = ix.indexrelid WHERE n.nspname = $1 AND i.relname = $2 ORDER BY i.relname",
+   "SELECT i.relname AS index_name, t.relname AS table_name, ix.indisunique AS is_unique, ix.indisvalid AS is_valid, am.amname AS method, pg_get_indexdef(ix.indexrelid) AS definition, pg_get_expr(ix.indexprs, ix.indrelid) AS expression, con.contype AS constraint_type, (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum WHERE k.ord <= ix.indnkeyatts) AS key_columns, (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum WHERE k.ord > ix.indnkeyatts) AS include_columns FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_am am ON am.oid = i.relam LEFT JOIN pg_constraint con ON con.conindid = ix.indexrelid WHERE n.nspname = $1 AND i.relname = $2 ORDER BY i.relname",
    [
     "s",
     "idx"
@@ -439,7 +439,7 @@
  "postgres_create_partial_include": [
   [
    "fetch",
-   "SELECT i.relname AS index_name, t.relname AS table_name, ix.indisunique AS is_unique, ix.indisvalid AS is_valid, am.amname AS method, pg_get_indexdef(ix.indexrelid) AS definition, con.contype AS constraint_type FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_am am ON am.oid = i.relam LEFT JOIN pg_constraint con ON con.conindid = ix.indexrelid WHERE n.nspname = $1 AND i.relname = $2 ORDER BY i.relname",
+   "SELECT i.relname AS index_name, t.relname AS table_name, ix.indisunique AS is_unique, ix.indisvalid AS is_valid, am.amname AS method, pg_get_indexdef(ix.indexrelid) AS definition, pg_get_expr(ix.indexprs, ix.indrelid) AS expression, con.contype AS constraint_type, (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum WHERE k.ord <= ix.indnkeyatts) AS key_columns, (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum WHERE k.ord > ix.indnkeyatts) AS include_columns FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_am am ON am.oid = i.relam LEFT JOIN pg_constraint con ON con.conindid = ix.indexrelid WHERE n.nspname = $1 AND i.relname = $2 ORDER BY i.relname",
    [
     "s",
     "idx"
@@ -452,7 +452,7 @@
   ],
   [
    "fetch",
-   "SELECT i.relname AS index_name, t.relname AS table_name, ix.indisunique AS is_unique, ix.indisvalid AS is_valid, am.amname AS method, pg_get_indexdef(ix.indexrelid) AS definition, con.contype AS constraint_type FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_am am ON am.oid = i.relam LEFT JOIN pg_constraint con ON con.conindid = ix.indexrelid WHERE n.nspname = $1 AND i.relname = $2 ORDER BY i.relname",
+   "SELECT i.relname AS index_name, t.relname AS table_name, ix.indisunique AS is_unique, ix.indisvalid AS is_valid, am.amname AS method, pg_get_indexdef(ix.indexrelid) AS definition, pg_get_expr(ix.indexprs, ix.indrelid) AS expression, con.contype AS constraint_type, (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum WHERE k.ord <= ix.indnkeyatts) AS key_columns, (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum WHERE k.ord > ix.indnkeyatts) AS include_columns FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_am am ON am.oid = i.relam LEFT JOIN pg_constraint con ON con.conindid = ix.indexrelid WHERE n.nspname = $1 AND i.relname = $2 ORDER BY i.relname",
    [
     "s",
     "idx"
@@ -462,7 +462,7 @@
  "postgres_drop": [
   [
    "fetch",
-   "SELECT i.relname AS index_name, t.relname AS table_name, ix.indisunique AS is_unique, ix.indisvalid AS is_valid, am.amname AS method, pg_get_indexdef(ix.indexrelid) AS definition, con.contype AS constraint_type FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_am am ON am.oid = i.relam LEFT JOIN pg_constraint con ON con.conindid = ix.indexrelid WHERE n.nspname = $1 AND i.relname = $2 ORDER BY i.relname",
+   "SELECT i.relname AS index_name, t.relname AS table_name, ix.indisunique AS is_unique, ix.indisvalid AS is_valid, am.amname AS method, pg_get_indexdef(ix.indexrelid) AS definition, pg_get_expr(ix.indexprs, ix.indrelid) AS expression, con.contype AS constraint_type, (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum WHERE k.ord <= ix.indnkeyatts) AS key_columns, (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum WHERE k.ord > ix.indnkeyatts) AS include_columns FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_am am ON am.oid = i.relam LEFT JOIN pg_constraint con ON con.conindid = ix.indexrelid WHERE n.nspname = $1 AND i.relname = $2 ORDER BY i.relname",
    [
     "s",
     "idx"
@@ -477,7 +477,7 @@
  "postgres_list": [
   [
    "fetch",
-   "SELECT i.relname AS index_name, t.relname AS table_name, ix.indisunique AS is_unique, ix.indisvalid AS is_valid, am.amname AS method, pg_get_indexdef(ix.indexrelid) AS definition, con.contype AS constraint_type FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_am am ON am.oid = i.relam LEFT JOIN pg_constraint con ON con.conindid = ix.indexrelid WHERE n.nspname = $1 AND t.relname = $2 ORDER BY i.relname",
+   "SELECT i.relname AS index_name, t.relname AS table_name, ix.indisunique AS is_unique, ix.indisvalid AS is_valid, am.amname AS method, pg_get_indexdef(ix.indexrelid) AS definition, pg_get_expr(ix.indexprs, ix.indrelid) AS expression, con.contype AS constraint_type, (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum WHERE k.ord <= ix.indnkeyatts) AS key_columns, (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum WHERE k.ord > ix.indnkeyatts) AS include_columns FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_am am ON am.oid = i.relam LEFT JOIN pg_constraint con ON con.conindid = ix.indexrelid WHERE n.nspname = $1 AND t.relname = $2 ORDER BY i.relname",
    [
     "s",
     "t"

@@ -108,6 +108,59 @@ def test_postgres_options(indexed_ctx, backend_config):
     assert brin["method"] == "brin"
 
 
+def test_postgres_method_matrix(indexed_ctx, backend_config):
+    if backend_config["backend"] != "postgres":
+        pytest.skip("PostgreSQL-specific index methods")
+
+    # GiST has no default opclass for integer/text, and GIN has none for text;
+    # both are covered in the expression-index test. The remaining core methods
+    # run here.
+    cases = {
+        "btree": ["id"],
+        "hash": ["id"],
+        "spgist": ["name"],
+        "brin": ["id"],
+    }
+    for method, columns in cases.items():
+        name = _name(f"idx_m_{method}")
+        created = indexed_ctx.create_index(
+            columns=columns, name=name, method=method
+        )
+        assert created["index_type"] == method
+        assert created["valid"] is True
+        row = next(r for r in indexed_ctx.list_indexes() if r["name"] == name)
+        assert row["columns"] == columns
+        assert row["index_type"] == method
+
+
+def test_postgres_metadata(indexed_ctx, backend_config):
+    if backend_config["backend"] != "postgres":
+        pytest.skip("PostgreSQL-specific index metadata")
+
+    name = _name("idx_meta")
+    indexed_ctx.create_index(
+        columns=["id"], name=name, include=["name"]
+    )
+    row = next(r for r in indexed_ctx.list_indexes() if r["name"] == name)
+    assert row["columns"] == ["id"]
+    assert row["include"] == ["name"]
+    assert row["valid"] is True
+
+
+def test_postgres_invalid_combinations(indexed_ctx, backend_config):
+    if backend_config["backend"] != "postgres":
+        pytest.skip("PostgreSQL-specific index validation")
+
+    with pytest.raises(OperationError, match="UNIQUE"):
+        indexed_ctx.create_index(
+            columns=["id"], unique=True, method="hash"
+        )
+    with pytest.raises(OperationError, match="INCLUDE"):
+        indexed_ctx.create_index(
+            columns=["id"], method="brin", include=["name"]
+        )
+
+
 def test_clickhouse_default_projection(indexed_ctx, backend_config):
     if backend_config["backend"] != "clickhouse":
         pytest.skip("ClickHouse-specific projection indexes")
@@ -159,6 +212,17 @@ def test_clickhouse_skipping_index(indexed_ctx, backend_config):
     listed = indexed_ctx.list_indexes()
     names = {row["name"] for row in listed}
     assert {bloom_name, expr_name} <= names
+
+    # Unnamed expression indexes must not collide on the old "_skip_idx" name.
+    first = indexed_ctx.create_index(
+        expression="lower(name)", index_type="minmax"
+    )
+    second = indexed_ctx.create_index(
+        expression="upper(name)", index_type="minmax"
+    )
+    assert first["name"] != second["name"]
+    names = {row["name"] for row in indexed_ctx.list_indexes()}
+    assert {first["name"], second["name"]} <= names
 
 
 def test_registry_has_no_index_cols(backend_config):

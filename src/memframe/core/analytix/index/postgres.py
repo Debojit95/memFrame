@@ -10,7 +10,8 @@ class PostgresIndexOps(DataIndexOps):
 
     backend = "postgres"
     index_name_limit = 63
-    _METHODS = {"btree", "hash", "gin", "gist", "brin"}
+    _METHODS = {"btree", "hash", "gin", "gist", "spgist", "brin"}
+    _INCLUDE_METHODS = {"btree", "gist", "spgist"}
 
     async def _catalog(
         self, schema: str, table: Optional[str] = None, name: Optional[str] = None
@@ -22,7 +23,18 @@ class PostgresIndexOps(DataIndexOps):
                    ix.indisvalid AS is_valid,
                    am.amname AS method,
                    pg_get_indexdef(ix.indexrelid) AS definition,
-                   con.contype AS constraint_type
+                   pg_get_expr(ix.indexprs, ix.indrelid) AS expression,
+                   con.contype AS constraint_type,
+                   (SELECT array_agg(a.attname ORDER BY k.ord)
+                      FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord)
+                      JOIN pg_attribute a
+                        ON a.attrelid = ix.indrelid AND a.attnum = k.attnum
+                     WHERE k.ord <= ix.indnkeyatts) AS key_columns,
+                   (SELECT array_agg(a.attname ORDER BY k.ord)
+                      FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord)
+                      JOIN pg_attribute a
+                        ON a.attrelid = ix.indrelid AND a.attnum = k.attnum
+                     WHERE k.ord > ix.indnkeyatts) AS include_columns
             FROM pg_index ix
             JOIN pg_class i ON i.oid = ix.indexrelid
             JOIN pg_class t ON t.oid = ix.indrelid
@@ -51,7 +63,11 @@ class PostgresIndexOps(DataIndexOps):
             "name": row["index_name"],
             "schema": schema,
             "table": row["table_name"],
-            "columns": None,
+            "backend": "postgres",
+            "index_type": row["method"],
+            "columns": row.get("key_columns") or None,
+            "expression": row.get("expression"),
+            "include": list(row.get("include_columns") or []),
             "unique": bool(row["is_unique"]),
             "valid": bool(row["is_valid"]),
             "method": row["method"],
@@ -59,7 +75,6 @@ class PostgresIndexOps(DataIndexOps):
             "source": "constraint" if constraint else "index",
             "constraint_type": constraint,
             "droppable": constraint is None,
-            "backend": "postgres",
         }
 
     async def create_index(
@@ -98,12 +113,22 @@ class PostgresIndexOps(DataIndexOps):
                 f"Unsupported index method '{method}' "
                 f"(choose from {', '.join(sorted(self._METHODS))})"
             )
+        if unique and method_sql and method_sql != "btree":
+            return self._error(
+                "UNIQUE indexes require the btree method; "
+                f"'{method_sql}' cannot enforce uniqueness"
+            )
 
         include_cols = self._as_columns(include) if include is not None else []
         if include_cols:
             missing = [c for c in include_cols if c not in available]
             if missing:
                 return self._error(f"INCLUDE columns not found: {missing}", missing)
+            if method_sql and method_sql not in self._INCLUDE_METHODS:
+                return self._error(
+                    f"INCLUDE is not supported by the '{method_sql}' method; "
+                    f"choose from {', '.join(sorted(self._INCLUDE_METHODS))}"
+                )
 
         index_name = self._resolve_name(name, table, cols)
         existing = await self._catalog(schema, name=index_name)
@@ -158,13 +183,17 @@ class PostgresIndexOps(DataIndexOps):
                 "name": index_name,
                 "schema": schema,
                 "table": table,
+                "backend": "postgres",
+                "index_type": method_sql or "btree",
                 "columns": cols,
+                "expression": None,
+                "include": include_cols,
                 "unique": unique,
+                "valid": True,
                 "method": method_sql or "btree",
                 "definition": sql,
                 "source": "index",
                 "droppable": True,
-                "backend": "postgres",
             },
         )
 
