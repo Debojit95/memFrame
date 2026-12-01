@@ -177,6 +177,52 @@ def test_postgres_invalid_combinations(indexed_ctx, backend_config):
         indexed_ctx.create_index(
             columns=["id"], method="brin", include=["name"]
         )
+    with pytest.raises(OperationError, match="not both"):
+        indexed_ctx.create_index(
+            columns=["id"], expression="lower(name)"
+        )
+
+
+def test_postgres_expression_indexes(indexed_ctx, backend_config):
+    if backend_config["backend"] != "postgres":
+        pytest.skip("PostgreSQL-specific expression indexes")
+
+    name = _name("idx_lower")
+    created = indexed_ctx.create_index(
+        expression="lower(name)", name=name
+    )
+    assert created["index_type"] == "btree"
+    assert created["expression"] == "lower(name)"
+    assert created["columns"] is None
+    row = next(r for r in indexed_ctx.list_indexes() if r["name"] == name)
+    assert row["expression"] == "lower(name)"
+    assert row["columns"] is None
+
+    # GIN and GiST have no default opclass for text/integer, so cover them
+    # with expressions that do have one.
+    gin = indexed_ctx.create_index(
+        expression="to_tsvector('simple', name)",
+        method="gin",
+        name=_name("idx_tsv"),
+    )
+    assert gin["index_type"] == "gin"
+
+    gist = indexed_ctx.create_index(
+        expression="point(id, id)",
+        method="gist",
+        name=_name("idx_point"),
+    )
+    assert gist["index_type"] == "gist"
+
+
+def test_postgres_analyze(indexed_ctx, backend_config):
+    if backend_config["backend"] != "postgres":
+        pytest.skip("PostgreSQL-specific analyze option")
+
+    created = indexed_ctx.create_index(
+        columns=["id"], name=_name("idx_analyze"), analyze=True
+    )
+    assert created["analyzed"] is True
 
 
 def test_clickhouse_default_projection(indexed_ctx, backend_config):
@@ -198,11 +244,19 @@ def test_clickhouse_default_projection(indexed_ctx, backend_config):
     )
     assert created_composite["source"] == "projection_index"
 
+    explicit = _name("proj_explicit")
+    created_explicit = indexed_ctx.create_index(
+        columns=["id"], name=explicit, index_type="projection"
+    )
+    assert created_explicit["source"] == "projection_index"
+
     assert indexed_ctx.drop_index(name)["dropped"] is True
     assert indexed_ctx.drop_index(composite)["dropped"] is True
+    assert indexed_ctx.drop_index(explicit)["dropped"] is True
     remaining = {row["name"] for row in indexed_ctx.list_indexes()}
     assert name not in remaining
     assert composite not in remaining
+    assert explicit not in remaining
 
 
 def test_clickhouse_skipping_index(indexed_ctx, backend_config):
@@ -241,6 +295,13 @@ def test_clickhouse_skipping_index(indexed_ctx, backend_config):
     assert first["name"] != second["name"]
     names = {row["name"] for row in indexed_ctx.list_indexes()}
     assert {first["name"], second["name"]} <= names
+
+    set_name = _name("idx_set")
+    set_index = indexed_ctx.create_index(
+        columns=["id"], name=set_name, index_type="set(4)"
+    )
+    assert set_index["type"].lower().startswith("set")
+    assert set_index["granularity"] == 1
 
 
 def test_registry_has_no_index_cols(backend_config):

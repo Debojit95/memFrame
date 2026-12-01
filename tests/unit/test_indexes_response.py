@@ -137,6 +137,11 @@ def test_duckdb_unsupported_index_type(ctx):
         ctx.create_index(columns=["id"], index_type="btree")
 
 
+def test_duckdb_rejects_analyze(ctx):
+    with pytest.raises(OperationError, match="analyze"):
+        ctx.create_index(columns=["id"], analyze=True)
+
+
 def test_async_twins():
     async def run():
         memframe = MemFrame(

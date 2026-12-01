@@ -34,6 +34,7 @@ class IndexWrapper(IndexOrchestrator):
         index_type: Optional[str] = None,
         granularity: int = 1,
         materialize: bool = True,
+        analyze: bool = False,
     ) -> Dict[str, Any]:
         """Asynchronously create a database index."""
         return await super().create_index(
@@ -49,6 +50,7 @@ class IndexWrapper(IndexOrchestrator):
             index_type=index_type,
             granularity=granularity,
             materialize=materialize,
+            analyze=analyze,
         )
 
     @async_to_sync
@@ -67,6 +69,7 @@ class IndexWrapper(IndexOrchestrator):
         index_type: Optional[str] = None,
         granularity: int = 1,
         materialize: bool = True,
+        analyze: bool = False,
     ) -> Dict[str, Any]:
         """Synchronously create a database index."""
         return await self.acreate_index(
@@ -82,6 +85,7 @@ class IndexWrapper(IndexOrchestrator):
             index_type=index_type,
             granularity=granularity,
             materialize=materialize,
+            analyze=analyze,
         )
 
     # ------------------------------------------------------------------

@@ -43,6 +43,7 @@ class IndexOrchestrator:
         index_type: Optional[str] = None,
         granularity: int = 1,
         materialize: bool = True,
+        analyze: bool = False,
     ) -> Dict[str, Any]:
         ops = await self._ensure_ops()
         table, schema = await self._get_context()
@@ -61,6 +62,7 @@ class IndexOrchestrator:
             index_type=index_type,
             granularity=granularity,
             materialize=materialize,
+            analyze=analyze,
         )
 
     async def drop_index(

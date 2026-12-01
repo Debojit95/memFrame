@@ -94,6 +94,7 @@ class DuckDBIndexOps(DataIndexOps):
             "concurrently": bool(options.get("concurrently")),
             "granularity": options.get("granularity") not in (None, 1),
             "materialize": options.get("materialize") not in (None, True),
+            "analyze": bool(options.get("analyze")),
         }
         for key, is_set in unsupported.items():
             if is_set:

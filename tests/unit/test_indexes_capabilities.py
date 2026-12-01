@@ -116,3 +116,14 @@ def test_clickhouse_set_requires_positive_n():
         )
         assert result["is_error"] is True
         assert "set(100)" in result["error_message"]
+
+
+def test_clickhouse_rejects_analyze():
+    ops = ClickHouseIndexOps(_FakeAdapter("25.6.1"))
+
+    result = asyncio.run(
+        ops.create_index("t", "db", columns=["id"], analyze=True)
+    )
+
+    assert result["is_error"] is True
+    assert "analyze" in result["error_message"]

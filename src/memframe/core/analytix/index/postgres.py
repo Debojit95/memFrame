@@ -117,13 +117,14 @@ class PostgresIndexOps(DataIndexOps):
         unique: bool = False,
         if_not_exists: bool = True,
         method: Optional[str] = None,
+        expression: Optional[str] = None,
         where: Optional[str] = None,
         include: Optional[List[str]] = None,
         concurrently: bool = False,
+        analyze: bool = False,
         **options: Any,
     ) -> Dict[str, Any]:
         unsupported = {
-            "expression": options.get("expression") is not None,
             "granularity": options.get("granularity") not in (None, 1),
             "materialize": options.get("materialize") not in (None, True),
         }
@@ -131,11 +132,15 @@ class PostgresIndexOps(DataIndexOps):
             if is_set:
                 return self._error(f"PostgreSQL does not support '{key}' for indexes")
 
+        expr = (expression or "").strip() or None
         cols = self._as_columns(columns)
+        if expr and cols:
+            return self._error("Pass either `columns` or `expression`, not both")
         available = await self._available_columns(table, schema)
-        invalid = self._validate_columns(cols, available)
-        if invalid:
-            return invalid
+        if expr is None:
+            invalid = self._validate_columns(cols, available)
+            if invalid:
+                return invalid
 
         method_value, error = self._normalize_index_type(
             options.get("index_type"), method
@@ -162,7 +167,7 @@ class PostgresIndexOps(DataIndexOps):
                     f"choose from {', '.join(sorted(self._INCLUDE_METHODS))}"
                 )
 
-        index_name = self._resolve_name(name, table, cols)
+        index_name = self._resolve_name(name, table, cols, expr)
         existing = await self._catalog(schema, name=index_name)
         if existing:
             row = existing[0]
@@ -184,7 +189,7 @@ class PostgresIndexOps(DataIndexOps):
         conc_sql = "CONCURRENTLY " if concurrently else ""
         if_not = "IF NOT EXISTS " if if_not_exists else ""
         using_sql = f"USING {method_sql} " if method_sql else ""
-        col_sql = ", ".join(self._q(c) for c in cols)
+        key_sql = ", ".join(self._q(c) for c in cols) if cols else str(expr)
         include_sql = (
             f" INCLUDE ({', '.join(self._q(c) for c in include_cols)})"
             if include_cols else ""
@@ -196,29 +201,36 @@ class PostgresIndexOps(DataIndexOps):
             f"CREATE {unique_sql}INDEX {conc_sql}{if_not}"
             f"{self._q(index_name)} "
             f"ON {self._qualified(table, schema)} {using_sql}"
-            f"({col_sql}){include_sql}{where_sql}"
+            f"({key_sql}){include_sql}{where_sql}"
         )
         try:
             await self.db.execute(sql)
         except Exception as exc:
             return self._error(f"create_index error: {exc}")
 
+        analyzed = False
+        analyze_error = None
+        if analyze:
+            try:
+                await self.db.execute(
+                    f"ANALYZE {self._qualified(table, schema)}"
+                )
+                analyzed = True
+            except Exception as exc:
+                analyze_error = str(exc)
+
         refreshed = await self._catalog(schema, name=index_name)
         if refreshed:
-            return self._ok(
-                f"Created index '{index_name}' on '{table}'",
-                self._row(refreshed[0], schema),
-            )
-        return self._ok(
-            f"Created index '{index_name}' on '{table}'",
-            {
+            payload = self._row(refreshed[0], schema)
+        else:
+            payload = {
                 "name": index_name,
                 "schema": schema,
                 "table": table,
                 "backend": "postgres",
                 "index_type": method_sql or "btree",
-                "columns": cols,
-                "expression": None,
+                "columns": cols or None,
+                "expression": expr,
                 "include": include_cols,
                 "unique": unique,
                 "valid": True,
@@ -226,7 +238,12 @@ class PostgresIndexOps(DataIndexOps):
                 "definition": sql,
                 "source": "index",
                 "droppable": True,
-            },
+            }
+        payload["analyzed"] = analyzed
+        if analyze_error:
+            payload["analyze_error"] = analyze_error
+        return self._ok(
+            f"Created index '{index_name}' on '{table}'", payload
         )
 
     async def drop_index(

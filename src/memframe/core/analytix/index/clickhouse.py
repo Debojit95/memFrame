@@ -157,7 +157,7 @@ class ClickHouseIndexOps(DataIndexOps):
                 "ClickHouse has no unique secondary indexes; "
                 "use ReplacingMergeTree or application-level deduplication"
             )
-        for key in ("method", "where", "include", "concurrently"):
+        for key in ("method", "where", "include", "concurrently", "analyze"):
             if options.get(key) not in (None, False):
                 return self._error(f"ClickHouse does not support '{key}' for indexes")
 
