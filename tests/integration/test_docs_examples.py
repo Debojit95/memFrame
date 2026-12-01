@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from memframe import MemFrame
+from memframe.exceptions import OperationError
 
 EXPECTED_DTYPES = {
     "id": "BIGINT",
@@ -192,3 +193,17 @@ def test_index_local_frame(docs_ctx):
     customers.create_index(columns=["created_at"], name="idx_created")
     customers.list_indexes()
     customers.drop_index("idx_created")
+
+    caps = customers.index_capabilities()
+    assert caps["backend"] == "duckdb"
+    assert caps["default_index_type"] == "art"
+
+    created = customers.create_index(
+        columns=["customer_id"], name="idx_customer", index_type="art"
+    )
+    assert created["index_type"] == "art"
+    assert created["columns"] == ["customer_id"]
+    customers.drop_index("idx_customer")
+
+    with pytest.raises(OperationError, match="choose from"):
+        customers.create_index(columns=["customer_id"], index_type="btree")
