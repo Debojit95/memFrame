@@ -58,6 +58,55 @@ each one supports, and backend-level flags such as `physical_order_by` and
 | Covering index | — | `include` | — |
 | Physical sort order | — | `CLUSTER` (not exposed) | `set_order_by` rebuild |
 
+### Operation matrix
+
+Indexes follow the SQL shape memFrame generates, not the method name.
+`filter` is a `WHERE`, `sort_values` is an `ORDER BY`, `merge` is a `JOIN`,
+`rolling`/`cumsum` are window frames, and cleaning/transform calls are writes.
+
+| memFrame operation | SQL shape | DuckDB | PostgreSQL | ClickHouse |
+| --- | --- | --- | --- | --- |
+| `filter("id = 5")`, short `IN` | `WHERE id = 5` | ART only if very selective (often still a scan) | btree, or hash for equality only | `set(N)` / `bloom_filter`, or `ORDER BY` prefix |
+| `filter("ts BETWEEN ...")` | range `WHERE` | zonemap (automatic) | btree; BRIN for huge append-only tables | `ORDER BY` prefix; `minmax` |
+| `filter("name LIKE 'ab%'")` | prefix `LIKE` | — | btree with `text_pattern_ops` (not exposed) | `text` / `tokenbf_v1`; `ORDER BY` if it is the key |
+| `filter("name LIKE '%ab%'")` | substring `LIKE` | — | GIN + `pg_trgm` (not exposed) | `ngrambf_v1` / `tokenbf_v1` / `text` |
+| JSON / array membership | `@>`, `&&`, `?` | — | GIN (default jsonb/array opclass) | no native index; projection on an expression |
+| `sort_values(...)` | `ORDER BY` | — (ART never provides order) | btree matching the order | physical `ORDER BY` / projection |
+| `merge(other, on=...)` | `JOIN ... ON` | — (hash join; ART does not affect joins) | btree/hash on the inner join key | hash join; indexes help the scan side only |
+| `groupby(...).sum(...)` | `GROUP BY` | — | btree sometimes helps; hash aggregate wins | `ORDER BY` prefix on the group keys |
+| `rolling`, `cumsum`, `groupby().cum*` | window frame | — | btree on `(partition..., order)` | `ORDER BY` key / projection |
+| `mean` / `sum` / `min` / `max` | aggregate | zonemap helps `min`/`max` | btree/BRIN helps `min`/`max` | primary key/projection helps `min`/`max` |
+| `value_counts`, `distinct` | `GROUP BY` / `DISTINCT` | — | btree can help ordered distinct | `ORDER BY` prefix |
+| `head(n)`, column selection | `LIMIT` / projection | — | only with a matching `ORDER BY` | only with `ORDER BY` |
+| `fillna`, `clip`, `map`, scalers | `UPDATE` / rewrite | —; indexes slow the write | —; indexes slow the write | —; mutations rewrite parts |
+| unique / dedupe | unique constraint | unique ART | unique btree | no unique secondary index |
+
+Two memFrame-specific notes:
+
+- `filter` and `sort_values` materialize a small selection and join back on
+  `_mf_idx`. The index helps the first `WHERE`/`ORDER BY` scan, not that
+  internal join; `_mf_idx` is not a database index.
+- `merge` creates a new table. Indexes on the source tables help the join; the
+  merged result starts unindexed.
+
+### Index type cheat sheet
+
+| Index | Accelerates | Does not accelerate |
+| --- | --- | --- |
+| DuckDB ART | very selective equality/`IN`; uniqueness | sorting, joins, aggregation, `LIKE` |
+| DuckDB zonemap | range filters, `min`/`max` | point lookups, sorting, joins |
+| PostgreSQL btree | equality, range, `ORDER BY`, grouped order, merge join, `min`/`max` | substring `LIKE`, JSON/array, low selectivity |
+| PostgreSQL hash | equality only | range, sort, unique |
+| PostgreSQL GIN | JSONB/array/`tsvector`/trigram | ordinary scalar equality/range |
+| PostgreSQL GiST / SP-GiST | geometry, text search, nearest-neighbour | plain B-tree workloads |
+| PostgreSQL BRIN | huge physically ordered range/`min`/`max` | point lookups |
+| ClickHouse `ORDER BY` | prefix ranges, grouping, sorting, windows | non-prefix filters, hash joins |
+| ClickHouse skipping | granule pruning for filters | sorting, joins, grouping |
+| ClickHouse projection | alternate order, part pruning | joins, uniqueness |
+
+See [Measured Index Benchmarks](index-benchmarks.md) for before/after plans and
+ClickHouse rows-read numbers.
+
 Decision tree:
 
 1. **Small table?** Do not index it; a scan is cheaper than the write cost.

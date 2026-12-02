@@ -37,6 +37,8 @@ markdown_extensions:
         - name: mermaid
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.snippets:
+      base_path: ["."]
   - toc:
       permalink: true
 
@@ -90,6 +92,7 @@ nav:
           - Datetime: api/datetime.md
           - Sorting: api/sorting.md
           - Database Indexes: api/index.md
+          - Index Benchmarks: api/index-benchmarks.md
           - Reshape: api/reshape.md
           - Merge: api/merging.md
           - Transform: api/transform.md

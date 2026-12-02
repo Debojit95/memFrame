@@ -31,6 +31,12 @@ to [Semantic Versioning](https://semver.org/).
 - **ClickHouse `set(N)` validation**: `set` without a positive `N`
   (`set`, `set(0)`) returns a clear error with an example.
 
+### Documentation
+- **Index operation matrix and measured examples**: `docs/api/index.md` maps
+  memFrame operations to index choices per backend, and
+  `docs/api/index-benchmarks.md` plus `scripts/bench_indexes.py` provide
+  reproducible before/after measurements (plans, rows read, wall-clock).
+
 ## [0.19.0] - 2026-11-30
 
 ### Added
