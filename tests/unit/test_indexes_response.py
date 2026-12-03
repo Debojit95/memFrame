@@ -102,6 +102,13 @@ def test_drop_missing_index_if_exists(ctx):
     assert result["dropped"] is False
 
 
+def test_clear_cache(ctx):
+    ctx.filter("id >= 1")
+    ctx.clear_cache()
+    ctx.clear_cache()
+    assert len(ctx.filter("id >= 1")) > 0
+
+
 def test_logical_index_api_is_gone(ctx):
     with pytest.raises(AttributeError):
         ctx.set_index
@@ -160,6 +167,7 @@ def test_async_twins():
             )
             caps = await ctx.aindex_capabilities()
             assert caps["backend"] == "duckdb"
+            await ctx.aclear_cache()
             assert (await ctx.adrop_index("idx_async"))["dropped"] is True
         finally:
             await memframe.aclose()

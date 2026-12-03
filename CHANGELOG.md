@@ -7,6 +7,13 @@ to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **SQL runner**: `ctx.run_sql(...)` executes SQL against the active dataset and
+  binds `{table}` to the quoted schema/table. Results are shaped to a scalar,
+  a list, or a DataFrame and cached through the normal cache framework.
+  Read-only by default; `allow_write=True` enables DML/DDL. The async twin is
+  `arun_sql`.
+- **Cache clearing shortcut**: `ctx.clear_cache()` / `await ctx.aclear_cache()`
+  clears the active dataset's deep cache without needing its `data_id`.
 - **Index capability discovery**: `ctx.index_capabilities()` /
   `aindex_capabilities()` reports the backend's accepted `index_type` values,
   per-type feature support, and flags such as `physical_order_by`,
@@ -32,6 +39,9 @@ to [Semantic Versioning](https://semver.org/).
   (`set`, `set(0)`) returns a clear error with an example.
 
 ### Documentation
+- **SQL Runner**: `docs/api/sql.md` documents dataset-bound `ctx.run_sql`,
+  `{table}` binding, result shapes, read-only mode, params, and cache/refresh
+  behaviour.
 - **Index operation matrix and measured examples**: `docs/api/index.md` maps
   memFrame operations to index choices per backend, and
   `docs/api/index-benchmarks.md` plus `scripts/bench_indexes.py` provide

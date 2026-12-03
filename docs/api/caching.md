@@ -162,6 +162,16 @@ table on connect.
 `adelete_table(data_id)` performs the same cache cleanup and then removes the
 dataset itself.
 
+Contexts expose the active-dataset shortcut:
+
+```python
+ctx.clear_cache()          # sync
+await ctx.aclear_cache()   # async
+```
+
+Use this when you want a cold re-execution, for example when benchmarking an
+index or forcing a fresh result after external changes.
+
 Internal operation markers (`window_map`, `groupby_map`, `groupby_cum_map`,
 `groupby_win_map`) are never treated as cache-owned tables, so clearing cache
 cannot drop `<data_id>__base` or its public view. Failed operations are not

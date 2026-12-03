@@ -94,6 +94,7 @@ class ContextManager:
             return
         from memframe.wrappers.analytix.selection import SelectionWrapper
         from memframe.wrappers.analytix.index import IndexWrapper
+        from memframe.wrappers.analytix.sql import SqlWrapper
         from memframe.wrappers.analytix.inspection import TableOpsWrapper
         from memframe.wrappers.analytix.cleaning import CleaningWrapper
         from memframe.wrappers.analytix.stats import StatsWrapper
@@ -120,6 +121,7 @@ class ContextManager:
         self._wrappers = [
             SelectionWrapper(self),
             IndexWrapper(self),
+            SqlWrapper(self),
             TableOpsWrapper(self),
             CleaningWrapper(self),
             StatsWrapper(self),
@@ -281,6 +283,17 @@ class ContextManager:
         for w in self._wrappers:
             names.update(w.__dir__())
         return sorted(names)
+
+    async def aclear_cache(self) -> None:
+        """Clear the active dataset's deep-cache tables and registry rows."""
+        data_id = self._data_id or getattr(self.memframe, "_active_id", None)
+        if data_id:
+            await self.memframe._aclear_cache(data_id)
+
+    @async_to_sync
+    async def clear_cache(self) -> None:
+        """Synchronously clear the active dataset's deep cache."""
+        await self.aclear_cache()
 
     async def _ensure_adapter(self):
         if self._adapter is not None:

@@ -93,6 +93,7 @@ nav:
           - Sorting: api/sorting.md
           - Database Indexes: api/index.md
           - Index Benchmarks: api/index-benchmarks.md
+          - SQL Runner: api/sql.md
           - Reshape: api/reshape.md
           - Merge: api/merging.md
           - Transform: api/transform.md
