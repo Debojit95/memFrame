@@ -1,28 +1,34 @@
 # SQL Runner
 
-`ctx.run_sql` executes one SQL statement against the active dataset and shapes
+`run_sql` executes one SQL statement against the connected backend and shapes
 the result into a scalar, list, or DataFrame.
 
 ```python
+# Dataset-bound: {table} resolves to the active table
 ctx.run_sql("SELECT count(*) FROM {table} WHERE score > 80")
+
+# Root: fully qualified SQL
+mf.run_sql("SELECT count(*) FROM analytics.public.events")
 ```
 
 Every method has an async twin:
 
 ```python
 await ctx.arun_sql("SELECT count(*) FROM {table}")
+await mf.arun_sql("SELECT count(*) FROM analytics.public.events")
 ```
-
-Root-level `mf.run_sql` is not part of this release yet.
 
 ## API
 
 | Synchronous | Asynchronous | Purpose |
 | --- | --- | --- |
 | `ctx.run_sql(sql, params=None, *, shape="auto", allow_write=False, refresh=False)` | `await ctx.arun_sql(...)` | Run SQL against the active dataset |
+| `mf.run_sql(sql, params=None, *, shape="auto", allow_write=False, refresh=False)` | `await mf.arun_sql(...)` | Run SQL against the connected database |
 | `ctx.clear_cache()` | `await ctx.aclear_cache()` | Clear the dataset cache |
+| `mf.clear_sql_cache()` | `await mf.aclear_sql_cache()` | Clear root `mf.run_sql` results |
+| `mf.clear_cache()` | `await mf.aclear_cache()` | Clear the dataset cache, or root SQL cache when no dataset is active |
 
-## `{table}` placeholder
+## `{table}` on a dataset context
 
 `ctx.run_sql` reads the active table and schema from the context and replaces
 `{table}` with the fully qualified, quoted table:
@@ -44,6 +50,19 @@ ctx.run_sql(
   `{table}` in Python before memFrame sees it.
 - It also works for merge/filter override contexts; the placeholder resolves to
   the result table.
+- With `allow_write=True`, `DELETE FROM {table}` and friends work normally.
+
+## Root `mf.run_sql`
+
+`mf.run_sql` has no active table, so it does not bind `{table}`. Use fully
+qualified names:
+
+```python
+mf.run_sql("SELECT count(*) FROM analytics.public.events")
+mf.run_sql("SELECT current_database()")
+```
+
+A `{table}` placeholder in root mode raises an `OperationError`.
 
 ## Result shapes
 
@@ -114,19 +133,24 @@ Only one statement is allowed per call; a single trailing `;` is fine.
 
 ## Caching
 
-Read results are cached through the normal memFrame cache. A dataset change
-invalidates them.
+Read results are cached through the normal memFrame cache.
 
-- `refresh=True` clears the dataset cache before executing:
+- `ctx.run_sql` uses the dataset cache. A dataset change invalidates it.
+- `mf.run_sql` uses a synthetic cache scope. It has no table fingerprint, so it
+  stays cached until you clear it.
+- `refresh=True` clears the relevant scope before executing:
 
 ```python
 ctx.run_sql("SELECT count(*) FROM {table}", refresh=True)
+mf.run_sql("SELECT count(*) FROM analytics.public.events", refresh=True)
 ```
 
-- Clear manually:
+Clear manually:
 
 ```python
 ctx.clear_cache()
+mf.clear_sql_cache()
+mf.clear_cache()      # also clears root SQL cache when no dataset is active
 ```
 
 Writes are not cached and bump the dataset cache epoch.
@@ -154,6 +178,9 @@ ctx.run_sql(
     "WITH recent AS (SELECT * FROM {table} WHERE ts >= '2024-01-01') "
     "SELECT count(*) FROM recent"
 )
+
+# Root database query
+mf.run_sql("SELECT current_database()")
 ```
 
 ## Notes

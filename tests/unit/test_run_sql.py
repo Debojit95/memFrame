@@ -146,15 +146,101 @@ def test_read_only_with_cte(ctx):
     assert ctx.run_sql("WITH x AS (SELECT 1 AS n) SELECT n FROM x") == 1
 
 
-def test_root_mode_is_not_enabled_yet():
+def test_root_scalar():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
     )
     memframe.connect()
     try:
-        with pytest.raises(OperationError, match="not available yet"):
-            memframe.run_sql("SELECT 1")
+        assert memframe.run_sql("SELECT 1") == 1
+    finally:
+        memframe.close()
+
+
+def test_root_dataframe():
+    memframe = MemFrame(
+        connection_type="local",
+        connection_params={"db_path": ":memory:"},
+    )
+    memframe.connect()
+    try:
+        result = memframe.run_sql("SELECT 1 AS a, 2 AS b")
+        assert list(result.columns) == ["a", "b"]
+        assert list(result.iloc[0]) == [1, 2]
+    finally:
+        memframe.close()
+
+
+def test_root_cache_hit_and_clear():
+    memframe = MemFrame(
+        connection_type="local",
+        connection_params={"db_path": ":memory:"},
+    )
+    memframe.connect()
+    try:
+        memframe._lazy_init_wrappers()
+        wrapper = next(
+            w for w in memframe._wrappers if w.__class__.__name__ == "SqlWrapper"
+        )
+        first = asyncio.run(wrapper.arun_sql("SELECT 1"))
+        second = asyncio.run(wrapper.arun_sql("SELECT 1"))
+        assert first["_cache"]["from_cache"] is False
+        assert second["_cache"]["from_cache"] is True
+
+        memframe.clear_sql_cache()
+        third = asyncio.run(wrapper.arun_sql("SELECT 1"))
+        assert third["_cache"]["from_cache"] is False
+    finally:
+        memframe.close()
+
+
+def test_root_clear_cache_falls_back_to_sql_scope():
+    memframe = MemFrame(
+        connection_type="local",
+        connection_params={"db_path": ":memory:"},
+    )
+    memframe.connect()
+    try:
+        memframe._lazy_init_wrappers()
+        wrapper = next(
+            w for w in memframe._wrappers if w.__class__.__name__ == "SqlWrapper"
+        )
+        asyncio.run(wrapper.arun_sql("SELECT 1"))
+        memframe.clear_cache()
+        refreshed = asyncio.run(wrapper.arun_sql("SELECT 1"))
+        assert refreshed["_cache"]["from_cache"] is False
+    finally:
+        memframe.close()
+
+
+def test_root_rejects_table_placeholder():
+    memframe = MemFrame(
+        connection_type="local",
+        connection_params={"db_path": ":memory:"},
+    )
+    memframe.connect()
+    try:
+        with pytest.raises(OperationError, match="does not bind"):
+            memframe.run_sql("SELECT count(*) FROM {table}")
+    finally:
+        memframe.close()
+
+
+def test_root_refresh():
+    memframe = MemFrame(
+        connection_type="local",
+        connection_params={"db_path": ":memory:"},
+    )
+    memframe.connect()
+    try:
+        memframe._lazy_init_wrappers()
+        wrapper = next(
+            w for w in memframe._wrappers if w.__class__.__name__ == "SqlWrapper"
+        )
+        asyncio.run(wrapper.arun_sql("SELECT 1"))
+        refreshed = asyncio.run(wrapper.arun_sql("SELECT 1", refresh=True))
+        assert refreshed["_cache"]["from_cache"] is False
     finally:
         memframe.close()
 
@@ -175,6 +261,22 @@ def test_async_twin():
                 "SELECT id FROM {table} ORDER BY id"
             ) == [1, 2]
             await ctx.aclear_cache()
+        finally:
+            await memframe.aclose()
+
+    asyncio.run(run())
+
+
+def test_root_async_twin():
+    async def run():
+        memframe = MemFrame(
+            connection_type="local",
+            connection_params={"db_path": ":memory:"},
+        )
+        await memframe.aconnect()
+        try:
+            assert await memframe.arun_sql("SELECT 1") == 1
+            await memframe.aclear_sql_cache()
         finally:
             await memframe.aclose()
 

@@ -18,6 +18,7 @@ import pandas as pd
 
 from memframe.core.indexing import MF_IDX, strip_hidden
 from memframe.core.ingestion.datatype_detector import Backend
+from memframe.core.analytix.sql import SQL_CACHE_SCOPE
 from memframe.exceptions import OperationError
 
 logger = logging.getLogger("memFrame.cache")
@@ -484,6 +485,9 @@ class CacheManager:
 
     async def _read_fingerprint(self, backend, data_id: str, ops_parent) -> Optional[str]:
         """Fingerprint of the table this op reads (override-aware). None if unresolvable."""
+        if data_id == SQL_CACHE_SCOPE:
+            # Root SQL has no single base table; the cache is cleared manually.
+            return "root-sql"
         try:
             if ops_parent is not None and hasattr(ops_parent, "_get_active_context"):
                 table, schema = await ops_parent._get_active_context()

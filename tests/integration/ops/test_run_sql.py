@@ -86,3 +86,12 @@ def test_run_sql_table_literal_untouched(connected_memframe, backend_config):
         assert ctx.run_sql("SELECT '{table}' AS s") == "{table}"
     finally:
         connected_memframe.delete_table(filename="run_sql_integration")
+
+
+def test_root_run_sql(connected_memframe, backend_config):
+    assert connected_memframe.run_sql("SELECT 1") == 1
+
+
+def test_root_rejects_table_placeholder(connected_memframe, backend_config):
+    with pytest.raises(OperationError, match="does not bind"):
+        connected_memframe.run_sql("SELECT count(*) FROM {table}")

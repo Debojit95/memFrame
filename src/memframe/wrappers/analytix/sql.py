@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional, Sequence
 
+from memframe.core.analytix.sql import SQL_CACHE_SCOPE
 from memframe.core.orchestrator.analytix.sql import SqlOrchestrator
 from memframe.utils.async_sync import async_to_sync
 
@@ -21,8 +22,11 @@ class SqlWrapper(SqlOrchestrator):
         refresh: bool = False,
     ) -> Dict[str, Any]:
         """Asynchronously execute one SQL statement."""
-        if refresh and self._bound:
-            await self._instance.aclear_cache()
+        if refresh:
+            if self._bound:
+                await self._instance.aclear_cache()
+            else:
+                await self.aclear_sql_cache()
         return await super().run_sql(
             sql,
             params=params,
@@ -48,6 +52,15 @@ class SqlWrapper(SqlOrchestrator):
             allow_write=allow_write,
             refresh=refresh,
         )
+
+    async def aclear_sql_cache(self) -> None:
+        """Clear cached root-level ``mf.run_sql`` results."""
+        await self._memframe._aclear_cache(SQL_CACHE_SCOPE)
+
+    @async_to_sync
+    async def clear_sql_cache(self) -> None:
+        """Synchronously clear cached root-level ``mf.run_sql`` results."""
+        await self.aclear_sql_cache()
 
 
 SqlAccessor = SqlWrapper

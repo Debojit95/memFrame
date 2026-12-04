@@ -287,8 +287,11 @@ class ContextManager:
     async def aclear_cache(self) -> None:
         """Clear the active dataset's deep-cache tables and registry rows."""
         data_id = self._data_id or getattr(self.memframe, "_active_id", None)
-        if data_id:
-            await self.memframe._aclear_cache(data_id)
+        if not data_id:
+            from memframe.core.analytix.sql import SQL_CACHE_SCOPE
+
+            data_id = SQL_CACHE_SCOPE
+        await self.memframe._aclear_cache(data_id)
 
     @async_to_sync
     async def clear_cache(self) -> None:
