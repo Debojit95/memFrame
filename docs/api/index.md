@@ -104,7 +104,7 @@ Two memFrame-specific notes:
 | ClickHouse skipping | granule pruning for filters | sorting, joins, grouping |
 | ClickHouse projection | alternate order, part pruning | joins, uniqueness |
 
-See [Measured Index Benchmarks](index-benchmarks.md) for before/after plans and
+See [Measured Index Benefits](index-benefits.md) for before/after plans and
 ClickHouse rows-read numbers.
 
 Decision tree:

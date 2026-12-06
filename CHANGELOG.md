@@ -46,10 +46,11 @@ to [Semantic Versioning](https://semver.org/).
 - **SQL Runner**: `docs/api/sql.md` documents dataset-bound `ctx.run_sql`,
   root `mf.run_sql`, `{table}` binding, result shapes, read-only mode, params,
   and cache/refresh behaviour.
-- **Index operation matrix and measured examples**: `docs/api/index.md` maps
+- **Index operation matrix and measured benefits**: `docs/api/index.md` maps
   memFrame operations to index choices per backend, and
-  `docs/api/index-benchmarks.md` plus `scripts/bench_indexes.py` provide
-  reproducible before/after measurements (plans, rows read, wall-clock).
+  `docs/api/index-benefits.md` plus `scripts/bench_indexes.py` provide
+  reproducible pure-SQL before/after measurements (plans, rows read,
+  wall-clock).
 
 ## [0.19.0] - 2026-11-30
 

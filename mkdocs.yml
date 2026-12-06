@@ -92,7 +92,7 @@ nav:
           - Datetime: api/datetime.md
           - Sorting: api/sorting.md
           - Database Indexes: api/index.md
-          - Index Benchmarks: api/index-benchmarks.md
+          - Index Benefits: api/index-benefits.md
           - SQL Runner: api/sql.md
           - Reshape: api/reshape.md
           - Merge: api/merging.md

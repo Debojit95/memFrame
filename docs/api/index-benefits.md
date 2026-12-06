@@ -1,13 +1,14 @@
-# Measured Index Benchmarks
+# Measured Index Benefits
 
-These are **measured** examples, not estimates. They show the shape of the
-benefit and the plan evidence; the multipliers are specific to this machine.
+These examples run the **same pure SQL query with and without an index**. The
+timed statement is executed directly against the backend; index creation and
+removal use memFrame's index API. The multipliers are specific to this machine.
 
-- **Measured:** 2026-12-02
+- **Measured:** 2026-12-06
 - **Machine:** 16 vCPU, Intel Core i5-12500H
 - **Rows:** 1,000,000 per dataset
 - **DuckDB:** 1.5.4 · **PostgreSQL:** 16.14 · **ClickHouse:** 26.7.1
-- **memFrame:** commit `c77bece`
+- **memFrame:** commit `cbcd51c`
 
 The operation-to-index matrix lives in [Database Indexes](index.md#choose-an-index).
 This page shows what the matrix looks like when measured.
@@ -19,7 +20,7 @@ Wall-clock time is only one signal. The stronger evidence is the query plan
 reduces `read_rows` by 100× but not wall-clock time is still doing less work;
 it will matter on a larger table or a colder cache.
 
-The benchmark warms up once, runs the query repeatedly, and reports the median.
+Each case warms up once, runs the query repeatedly, and reports the median.
 It also checks a `count(*)`/`sum(id)` checksum so a “faster” query cannot be
 returning different data.
 
@@ -41,10 +42,10 @@ come from the script’s setup (`upload_df` + active table resolution).
 
 | Case | Before | After | Speedup | Plan evidence |
 | --- | --- | --- | --- | --- |
-| btree point lookup | 27.05 ms | 0.86 ms | **31.4×** | Seq Scan → Index Scan |
-| btree range + equality | 33.49 ms | 2.12 ms | **15.8×** | Seq Scan → Bitmap Heap Scan |
-| btree `ORDER BY` + `LIMIT` | 45.50 ms | 0.85 ms | **53.4×** | Sort → Index Scan |
-| expression index (`lower(email)`) | 101.66 ms | 0.82 ms | **123.3×** | Seq Scan → Bitmap Heap Scan |
+| btree point lookup | 27.52 ms | 1.07 ms | **25.8×** | Seq Scan → Index Scan |
+| btree range + equality | 30.88 ms | 2.21 ms | **14.0×** | Seq Scan → Bitmap Heap Scan |
+| btree `ORDER BY` + `LIMIT` | 38.45 ms | 0.57 ms | **67.6×** | Sort → Index Scan |
+| expression index (`lower(email)`) | 96.53 ms | 0.72 ms | **133.9×** | Seq Scan → Bitmap Heap Scan |
 
 What this shows:
 
@@ -68,10 +69,10 @@ did **not** change the point-lookup plan.
 
 | Case | Before | After | Reading |
 | --- | --- | --- | --- |
-| ART point lookup | 0.84 ms | 0.95 ms | no plan change — `SEQ_SCAN` both times |
-| ART + `ORDER BY` | 3.98 ms | 3.11 ms | within noise; plan unchanged |
-| ART build cost | — | 546.76 ms | building the index on 1M rows |
-| ordered vs shuffled range | 2.15 ms | 0.91 ms | **2.4×** from zonemaps/ordering |
+| ART point lookup | 1.15 ms | 0.68 ms | no plan change — `SEQ_SCAN` both times |
+| ART + `ORDER BY` | 2.79 ms | 2.61 ms | within noise; plan unchanged |
+| ART build cost | — | 429.24 ms | building the index on 1M rows |
+| ordered vs shuffled range | 2.14 ms | 1.13 ms | **1.9×** from zonemaps/ordering |
 
 What this shows:
 
@@ -93,9 +94,9 @@ millisecond changes are small because 1M rows fits in memory.
 
 | Case | Before | After | Rows read | Speedup |
 | --- | --- | --- | --- | --- |
-| `bloom_filter` equality | 9.54 ms | 10.10 ms | 1,000,000 → 327,680 | **3.1× fewer rows** |
-| `tokenbf_v1` token search | 9.92 ms | 7.73 ms | 1,000,000 → 81,920 | **12.2× fewer rows** |
-| `ORDER BY` key vs `tuple()` | 9.41 ms | 5.14 ms | 1,000,000 → 8,192 | **122× fewer rows** |
+| `bloom_filter` equality | 10.20 ms | 9.58 ms | 1,000,000 → 294,912 | **3.4× fewer rows** |
+| `tokenbf_v1` token search | 10.34 ms | 9.42 ms | 1,000,000 → 81,920 | **12.2× fewer rows** |
+| `ORDER BY` key vs `tuple()` | 11.18 ms | 4.78 ms | 1,000,000 → 8,192 | **122× fewer rows** |
 
 What this shows:
 
@@ -104,7 +105,7 @@ What this shows:
 - The physical `ORDER BY` key is the strongest ClickHouse lever: a point
   filter on the key reads one granule (8,192 rows).
 - `tokenbf_v1` works for token search (`hasToken`), not arbitrary substring
-  `LIKE`. memFrame uploads `Nullable(String)`, so the benchmark indexes
+  `LIKE`. memFrame uploads `Nullable(String)`, so the case indexes
   `assumeNotNull(msg)` and queries the same expression.
 - `set_order_by` is a table rebuild, not a free index; budget for the copy.
 

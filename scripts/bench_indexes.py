@@ -7,7 +7,7 @@ Usage:
     python scripts/bench_indexes.py --backend all --rows 500000 --runs 3
 
 The script prints a markdown table (and JSON with ``--json``). It is the
-source of truth for the numbers in ``docs/api/index-benchmarks.md``.
+source of truth for the numbers in ``docs/api/index-benefits.md``.
 
 PostgreSQL and ClickHouse connection settings are read from ``.env.test``
 (``POSTGRES_DB_PARAMS`` / ``CLICKHOUSE_DB_PARAMS``). DuckDB runs in memory.
