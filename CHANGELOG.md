@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-07
+
 ### Added
 - **SQL runner**: `ctx.run_sql(...)` executes SQL against the active dataset and
   binds `{table}` to the quoted schema/table; `mf.run_sql(...)` executes fully

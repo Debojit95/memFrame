@@ -8,7 +8,7 @@ removal use memFrame's index API. The multipliers are specific to this machine.
 - **Machine:** 16 vCPU, Intel Core i5-12500H
 - **Rows:** 1,000,000 per dataset
 - **DuckDB:** 1.5.4 · **PostgreSQL:** 16.14 · **ClickHouse:** 26.7.1
-- **memFrame:** commit `cbcd51c`
+- **memFrame:** 0.20.0
 
 The operation-to-index matrix lives in [Database Indexes](index.md#choose-an-index).
 This page shows what the matrix looks like when measured.
