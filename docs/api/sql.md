@@ -22,8 +22,8 @@ await mf.arun_sql("SELECT count(*) FROM analytics.public.events")
 
 | Synchronous | Asynchronous | Purpose |
 | --- | --- | --- |
-| `ctx.run_sql(sql, params=None, *, shape="auto", allow_write=False, refresh=False)` | `await ctx.arun_sql(...)` | Run SQL against the active dataset |
-| `mf.run_sql(sql, params=None, *, shape="auto", allow_write=False, refresh=False)` | `await mf.arun_sql(...)` | Run SQL against the connected database |
+| `ctx.run_sql(sql, params=None, *, shape="auto", allow_write=False, refresh=False, deep_cache=None)` | `await ctx.arun_sql(...)` | Run SQL against the active dataset |
+| `mf.run_sql(sql, params=None, *, shape="auto", allow_write=False, refresh=False, deep_cache=None)` | `await mf.arun_sql(...)` | Run SQL against the connected database |
 | `ctx.clear_cache()` | `await ctx.aclear_cache()` | Clear the dataset cache |
 | `mf.clear_sql_cache()` | `await mf.aclear_sql_cache()` | Clear root `mf.run_sql` results |
 | `mf.clear_cache()` | `await mf.aclear_cache()` | Clear the dataset cache, or root SQL cache when no dataset is active |
@@ -138,6 +138,23 @@ Read results are cached through the normal memFrame cache.
 - `ctx.run_sql` uses the dataset cache. A dataset change invalidates it.
 - `mf.run_sql` uses a synthetic cache scope. It has no table fingerprint, so it
   stays cached until you clear it.
+- `deep_cache` overrides `MemFrame(deep_cache=...)` for this call:
+
+```python
+# Initialised with deep_cache=True:
+ctx.run_sql("SELECT count(*) FROM {table}", deep_cache=False)
+
+# Initialised with deep_cache=False:
+ctx.run_sql("SELECT count(*) FROM {table}", deep_cache=True)
+```
+
+| `MemFrame(deep_cache=...)` | `run_sql(deep_cache=...)` | Result |
+| --- | --- | --- |
+| `True` / `None` | `None` | deep cache |
+| `True` / `None` | `False` | no deep cache for this call |
+| `False` | `None` | no deep cache |
+| `False` | `True` | deep cache for this call |
+
 - `refresh=True` clears the relevant scope before executing:
 
 ```python

@@ -9,6 +9,10 @@ to [Semantic Versioning](https://semver.org/).
 ## [0.20.0] - 2026-12-07
 
 ### Added
+- **Per-call cache override for SQL**: `ctx.run_sql(..., deep_cache=False)` and
+  `mf.run_sql(..., deep_cache=False)` bypass the deep cache for that call even
+  when `MemFrame(deep_cache=True)`; `deep_cache=True` forces it when the
+  instance was initialised with deep caching off.
 - **SQL runner**: `ctx.run_sql(...)` executes SQL against the active dataset and
   binds `{table}` to the quoted schema/table; `mf.run_sql(...)` executes fully
   qualified SQL against the connected database. Results are shaped to a scalar,
