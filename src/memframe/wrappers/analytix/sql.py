@@ -20,6 +20,7 @@ class SqlWrapper(SqlOrchestrator):
         shape: str = "auto",
         allow_write: bool = False,
         refresh: bool = False,
+        deep_cache: Optional[bool] = None,
     ) -> Dict[str, Any]:
         """Asynchronously execute one SQL statement."""
         if refresh:
@@ -32,6 +33,7 @@ class SqlWrapper(SqlOrchestrator):
             params=params,
             shape=shape,
             allow_write=allow_write,
+            _mf_cache_override=deep_cache,
         )
 
     @async_to_sync
@@ -43,6 +45,7 @@ class SqlWrapper(SqlOrchestrator):
         shape: str = "auto",
         allow_write: bool = False,
         refresh: bool = False,
+        deep_cache: Optional[bool] = None,
     ) -> Dict[str, Any]:
         """Synchronously execute one SQL statement."""
         return await self.arun_sql(
@@ -51,6 +54,7 @@ class SqlWrapper(SqlOrchestrator):
             shape=shape,
             allow_write=allow_write,
             refresh=refresh,
+            deep_cache=deep_cache,
         )
 
     async def aclear_sql_cache(self) -> None:

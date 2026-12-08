@@ -281,3 +281,87 @@ def test_root_async_twin():
             await memframe.aclose()
 
     asyncio.run(run())
+
+
+def _root_cache_flags(init_deep, calls):
+    memframe = MemFrame(
+        connection_type="local",
+        connection_params={"db_path": ":memory:"},
+        deep_cache=init_deep,
+    )
+    memframe.connect()
+    try:
+        memframe._lazy_init_wrappers()
+        wrapper = next(
+            w for w in memframe._wrappers if w.__class__.__name__ == "SqlWrapper"
+        )
+        flags = []
+        for call in calls:
+            result = asyncio.run(wrapper.arun_sql("SELECT 1", **call))
+            flags.append(result["_cache"]["from_cache"])
+        return flags
+    finally:
+        memframe.close()
+
+
+def test_deep_cache_override_init_true():
+    flags = _root_cache_flags(
+        True,
+        [
+            {},
+            {},
+            {"deep_cache": False},
+            {"deep_cache": False},
+            {"deep_cache": True},
+            {"deep_cache": True},
+        ],
+    )
+    assert flags == [False, True, False, False, True, True]
+
+
+def test_deep_cache_force_true_init_false():
+    flags = _root_cache_flags(
+        False,
+        [{}, {}, {"deep_cache": True}, {"deep_cache": True}],
+    )
+    assert flags == [False, False, False, True]
+
+
+def test_deep_cache_init_none():
+    flags = _root_cache_flags(
+        None,
+        [{}, {}, {"deep_cache": False}, {"deep_cache": False}],
+    )
+    assert flags == [False, True, False, False]
+
+
+def test_deep_cache_override_on_context():
+    memframe = MemFrame(
+        connection_type="local",
+        connection_params={"db_path": ":memory:"},
+        deep_cache=True,
+    )
+    memframe.connect()
+    try:
+        ctx = memframe.upload_df(
+            pd.DataFrame({"id": [1, 2, 3]}), filename="run_sql_cache"
+        )
+        ctx._lazy_init_wrappers()
+        wrapper = next(
+            w for w in ctx._wrappers if w.__class__.__name__ == "SqlWrapper"
+        )
+        flags = []
+        for call in (
+            {},
+            {},
+            {"deep_cache": False},
+            {"deep_cache": False},
+            {"deep_cache": True},
+        ):
+            result = asyncio.run(
+                wrapper.arun_sql("SELECT count(*) FROM {table}", **call)
+            )
+            flags.append(result["_cache"]["from_cache"])
+        assert flags == [False, True, False, False, True]
+    finally:
+        memframe.close()

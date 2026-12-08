@@ -688,6 +688,9 @@ class CacheManager:
         if asyncio.iscoroutinefunction(func):
             @wraps(func)
             async def async_wrapper(self, *args, **kwargs):
+                # Per-call override used by run_sql; stripped before signature
+                # binding so it never reaches the method or the cache key.
+                cache_override = kwargs.pop("_mf_cache_override", None)
                 mf = getattr(self, "_memframe", None)
                 if mf is None:
                     raise OperationError(
@@ -702,14 +705,18 @@ class CacheManager:
                     )
 
                 # ponytail: master switch — MemFrame(deep_cache=False) overrides all
+                # unless this call explicitly overrides it.
                 mf_deep = getattr(mf, "deep_cache", None)
                 is_deep = False
-                if decorator_deep_cache is not None:
-                    is_deep = decorator_deep_cache
-                elif mf_deep is True:
-                    is_deep = True
-                if mf_deep is False:
-                    is_deep = False
+                if cache_override is not None:
+                    is_deep = bool(cache_override)
+                else:
+                    if decorator_deep_cache is not None:
+                        is_deep = decorator_deep_cache
+                    elif mf_deep is True:
+                        is_deep = True
+                    if mf_deep is False:
+                        is_deep = False
                 backend = getattr(mf, "_backend", None)
 
                 writer = getattr(self, "_call_writer", None)
