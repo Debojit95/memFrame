@@ -12,6 +12,7 @@ from memframe.db_manager.ops import OpsMixin
 from memframe.db_manager.setup import DatabaseBackend
 from memframe.exceptions import ConnectionNotReady, ConfigurationError
 from memframe.utils.async_sync import async_to_sync
+from memframe.utils.render import require_polars, validate_renderer
 
 logger = logging.getLogger("memFrame")
 
@@ -25,12 +26,17 @@ class MemFrame(ContextManager, OpsMixin):
         connection_params: Optional[Dict[str, Any]] = None,
         deep_cache: Optional[bool] = None,
         preview_rows: Optional[int] = None,
+        renderer: str = "inline",
     ):
+        renderer = validate_renderer(renderer)
+        if renderer == "polars":
+            require_polars()
         super().__init__(self)
         if preview_rows is not None:
             preview_rows = int(preview_rows)
             if preview_rows <= 0:
                 raise ConfigurationError("preview_rows must be a positive integer")
+        self.renderer = renderer
         self.deep_cache = deep_cache
         self.preview_rows = preview_rows
         self._active_id: Optional[str] = None

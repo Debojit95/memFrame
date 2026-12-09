@@ -14,6 +14,7 @@ DataInput = Union[ContextManager, "pd.DataFrame", Dict[str, Any]]
 class MemFrame(ContextManager):
     connection_type: str
     conn_params: Dict[str, Any]
+    renderer: str
     _active_id: Optional[str]
     deep_cache: Optional[bool]
 
@@ -30,6 +31,7 @@ class MemFrame(ContextManager):
         connection_params: Optional[Dict[str, Any]] = None,
         deep_cache: Optional[bool] = None,
         preview_rows: Optional[int] = None,
+        renderer: str = "inline",
     ) -> None: ...
 
     async def aconnect(self) -> None: ...

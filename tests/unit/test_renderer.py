@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from memframe.exceptions import ConfigurationError
+from memframe import MemFrame
 from memframe.utils.render import (
     RENDERERS,
     render_iterator,
@@ -84,3 +85,29 @@ def test_render_iterator_pandas_passthrough():
 
     gen = chunks()
     assert render_iterator(gen, "inline") is gen
+
+
+def test_memframe_renderer_defaults_to_inline():
+    assert MemFrame().renderer == "inline"
+
+
+def test_memframe_renderer_polars():
+    pytest.importorskip("polars")
+    assert MemFrame(renderer="polars").renderer == "polars"
+
+
+def test_memframe_renderer_rejects_unknown_value():
+    with pytest.raises(ConfigurationError):
+        MemFrame(renderer="excel")
+
+
+def test_memframe_renderer_polars_requires_dependency(monkeypatch):
+    import memframe.utils.render as render
+
+    def missing():
+        raise ConfigurationError("polars is not installed")
+
+    monkeypatch.setattr(render, "_import_polars", missing)
+    with pytest.raises(ConfigurationError, match="polars"):
+        MemFrame(renderer="polars")
+
