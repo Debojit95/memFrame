@@ -5,6 +5,7 @@ import pytest
 
 from memframe.exceptions import ConfigurationError
 from memframe import MemFrame
+from memframe.db_manager.context import _is_table, _public_value
 from memframe.utils.render import (
     RENDERERS,
     render_iterator,
@@ -110,4 +111,63 @@ def test_memframe_renderer_polars_requires_dependency(monkeypatch):
     monkeypatch.setattr(render, "_import_polars", missing)
     with pytest.raises(ConfigurationError, match="polars"):
         MemFrame(renderer="polars")
+
+
+def _envelope(result=_df, generated=None):
+    return {
+        "is_error": False,
+        "message": "ok",
+        "result": result() if callable(result) else result,
+        "generated_cols": generated or [],
+    }
+
+
+def test_public_value_inline_returns_pandas_with_metadata():
+    df = _public_value(_envelope(), renderer="inline", owner=MemFrame())
+    assert isinstance(df, pd.DataFrame)
+    assert df.attrs["memframe_op"]["generated_cols"] == []
+
+
+def test_public_value_polars_returns_polars_and_remembers_metadata():
+    pytest.importorskip("polars")
+    mf = MemFrame(renderer="polars")
+    out = _public_value(_envelope(generated=["a"]), renderer="polars", owner=mf)
+    assert not isinstance(out, pd.DataFrame)
+    assert out.to_pandas().equals(_df())
+    assert mf._pop_result_meta(out)["generated_cols"] == ["a"]
+    assert mf._pop_result_meta(out) is None
+
+
+def test_public_value_leaves_scalars_lists_and_dicts_untouched():
+    for value in (3, "x", [1, 2], {"k": 1}):
+        out = _public_value(_envelope(value), renderer="polars", owner=MemFrame())
+        assert out == value
+
+
+def test_public_value_converts_iterator_chunks():
+    pl = pytest.importorskip("polars")
+
+    async def chunks():
+        yield _df()
+
+    envelope = {"is_error": False, "message": "ok", "result": None, "iterator": chunks()}
+    out = _public_value(envelope, renderer="polars", owner=MemFrame(renderer="polars"))
+
+    async def collect():
+        return [chunk async for chunk in out]
+
+    rendered = asyncio.run(collect())
+    assert len(rendered) == 1
+    assert isinstance(rendered[0], pl.DataFrame)
+
+
+def test_is_table_detects_pandas_and_polars():
+    pytest.importorskip("polars")
+    import polars as pl
+
+    assert _is_table(_df())
+    assert _is_table(pl.DataFrame({"a": [1]}))
+    assert not _is_table([1, 2])
+    assert not _is_table({"a": 1})
+
 

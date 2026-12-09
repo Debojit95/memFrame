@@ -22,9 +22,17 @@ from memframe.exceptions import (
 )
 from memframe.utils.async_sync import async_to_sync
 from memframe.core.analytix._response import is_operation_response, unwrap_response
+from memframe.utils.render import render_iterator, render_table
 
 
 logger = logging.getLogger("memFrame")
+
+
+def _is_table(value: Any) -> bool:
+    """True for pandas/polars tables without importing polars."""
+    return hasattr(value, "columns") and (
+        hasattr(value, "attrs") or hasattr(value, "schema")
+    )
 
 
 def _operation_meta(raw: dict) -> dict:
@@ -43,27 +51,39 @@ def _operation_meta(raw: dict) -> dict:
     }
 
 
-def _public_value(value: Any) -> Any:
-    """Unwrap an operation response and tag single-column results for assignment."""
+def _public_value(value: Any, *, renderer: str = "inline", owner: Any = None) -> Any:
+    """Unwrap an operation response, render its table, and tag it for assignment."""
     raw = value
     result = strip_hidden(unwrap_response(raw))
-    if not is_operation_response(raw) or not hasattr(result, "attrs"):
-        return result
-    result.attrs["memframe_op"] = _operation_meta(raw)
-    return result
+    meta = _operation_meta(raw) if is_operation_response(raw) else None
+    if meta is not None and hasattr(result, "attrs"):
+        result.attrs["memframe_op"] = meta
+
+    if inspect.isasyncgen(result) or inspect.isgenerator(result):
+        return render_iterator(result, renderer)
+
+    rendered = render_table(result, renderer)
+    if meta is not None and rendered is not result and owner is not None:
+        owner._remember_result_meta(rendered, meta)
+    return rendered
 
 
 def _public_result(method):
     """Expose raw operation values while leaving AI wrappers unchanged."""
+    receiver = getattr(method, "__self__", None)
+    owner = getattr(receiver, "_ops_parent", None)
+    mf = getattr(receiver, "_memframe", None)
+    renderer = getattr(mf, "renderer", "inline") or "inline"
+
     @wraps(method)
     def wrapped(*args, **kwargs):
         value = method(*args, **kwargs)
         if inspect.isawaitable(value):
             async def resolve():
-                return _public_value(await value)
+                return _public_value(await value, renderer=renderer, owner=owner)
 
             return resolve()
-        return _public_value(value)
+        return _public_value(value, renderer=renderer, owner=owner)
 
     return wrapped
 
@@ -88,6 +108,22 @@ class ContextManager:
         self._table_override = _table_override
         self._adapter: Optional[DatabaseAdapter] = None
         self._wrappers = None
+
+    def _remember_result_meta(self, value: Any, meta: dict) -> None:
+        # ponytail: polars tables have no .attrs, so keep an id-keyed map for
+        # the next `ctx[col] = result` assignment. Bounded to 8 entries.
+        cache = getattr(self, "_result_meta", None)
+        if cache is None:
+            cache = self._result_meta = {}
+        cache[id(value)] = meta
+        while len(cache) > 8:
+            cache.pop(next(iter(cache)))
+
+    def _pop_result_meta(self, value: Any) -> Optional[dict]:
+        cache = getattr(self, "_result_meta", None)
+        if not cache:
+            return None
+        return cache.pop(id(value), None)
 
     def _lazy_init_wrappers(self):
         if self._wrappers is not None:
@@ -209,6 +245,8 @@ class ContextManager:
         if not isinstance(key, str):
             raise TypeError("column name must be a string")
         meta = getattr(value, "attrs", {}).get("memframe_op")
+        if meta is None:
+            meta = self._pop_result_meta(value)
         if meta is not None:
             self._adopt_generated(key, meta)
             return
@@ -216,7 +254,7 @@ class ContextManager:
             unwrap_response(value)
             self._adopt_generated(key, _operation_meta(value))
             return
-        if hasattr(value, "columns") and hasattr(value, "attrs"):
+        if _is_table(value):
             raise ConfigurationError(
                 "DataFrame assignment is not supported; assign a literal value "
                 "or a single-column operation result"
@@ -228,6 +266,8 @@ class ContextManager:
         if not isinstance(key, str):
             raise TypeError("column name must be a string")
         meta = getattr(value, "attrs", {}).get("memframe_op")
+        if meta is None:
+            meta = self._pop_result_meta(value)
         if meta is not None:
             await self._aadopt_generated(key, meta)
             return
@@ -235,7 +275,7 @@ class ContextManager:
             unwrap_response(value)
             await self._aadopt_generated(key, _operation_meta(value))
             return
-        if hasattr(value, "columns") and hasattr(value, "attrs"):
+        if _is_table(value):
             raise ConfigurationError(
                 "DataFrame assignment is not supported; assign a literal value "
                 "or a single-column operation result"
