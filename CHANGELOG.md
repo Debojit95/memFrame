@@ -6,6 +6,13 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Configurable table renderer**: `MemFrame(renderer="inline" | "pandas" |
+  "polars")`. `inline` (default) and `pandas` return pandas DataFrames;
+  `polars` returns polars DataFrames (install with `memframe[polars]`). Only
+  top-level table results are converted — scalars, lists, dicts, Series, and
+  figures are unchanged — and cache hits are converted on replay.
+
 ## [0.20.0] - 2026-12-07
 
 ### Added

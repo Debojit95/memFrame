@@ -117,6 +117,33 @@ The default is the full result frame. Set `preview_rows=N` to cap large
 results for dashboards and benchmarks where scanning millions of rows into
 pandas is not needed; the source and cache still hold every row.
 
+## Result renderer
+
+`MemFrame(..., renderer=...)` controls the top-level table returned by
+operations:
+
+| Value | Table `result` | Notes |
+| --- | --- | --- |
+| `"inline"` (default) | `pandas.DataFrame` | Notebooks render it natively; no extra display side effect. |
+| `"pandas"` | `pandas.DataFrame` | Same behaviour as `inline`. |
+| `"polars"` | `polars.DataFrame` | Requires `pip install "memframe[polars]"`. |
+
+Only `result` values that are tables are converted. Scalars, lists, dicts,
+Series, and plotly figures are returned unchanged. Cache hits are converted on
+replay, and `ctx["col"] = ctx.<op>(...)` keeps working in every mode.
+
+```python
+mf = MemFrame(
+    connection_type="local",
+    connection_params={"db_path": "memframe.duckdb"},
+    renderer="polars",
+)
+
+ctx = mf.upload_df(frame, filename="customers")
+out = ctx.head()      # polars.DataFrame
+out = ctx.shape       # tuple, unchanged
+```
+
 ## PostgreSQL
 
 PostgreSQL is configured as a remote backend.
@@ -193,6 +220,7 @@ These are passed to `MemFrame(...)` directly, outside `connection_params`:
 | --- | --- | --- | --- |
 | `preview_rows` | `int` or `None` | `None` (full) | Cap the rows materialised into `result` for row-returning operations; the source (and cache ref) still holds every row. See [Result previews](#result-previews). |
 | `deep_cache` | `bool` or `None` | `None` | Force the deep-cache streaming path for cached results. |
+| `renderer` | `str` | `"inline"` | Table result form: `"inline"`/`"pandas"` return a pandas DataFrame, `"polars"` returns a polars DataFrame. Non-table results are unchanged. See [Result renderer](#result-renderer). |
 
 ## Connection Lifecycle
 

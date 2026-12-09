@@ -103,8 +103,14 @@ dataset management, see the [DB Manager](connector.md) pages.
 
 ## Return values
 
-On a dataset context, public methods return the resulting **pandas DataFrame**
-directly. Calling the underlying wrapper classes (or a fluent builder's terminal
-method) returns the raw operation envelope instead — `{is_error, result,
-new_table, ...}`. Invalid operations surface as `OperationError` once the
-envelope is unwrapped.
+On a dataset context, public methods return the resulting table directly.
+`MemFrame(renderer=...)` chooses the table form: `"inline"` (default) and
+`"pandas"` return a `pandas.DataFrame`; `"polars"` returns a
+`polars.DataFrame` (requires `memframe[polars]`). Notebooks render the default
+inline. Non-table results — scalars, lists, dicts, Series, and plotly figures —
+are returned unchanged in every mode. Cache hits are converted on replay.
+
+Calling the underlying wrapper classes (or a fluent builder's terminal method)
+returns the raw operation envelope instead — `{is_error, result, new_table,
+...}`. Invalid operations surface as `OperationError` once the envelope is
+unwrapped.
