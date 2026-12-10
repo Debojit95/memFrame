@@ -7,6 +7,12 @@ to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **JSON-shaped uploads**: `mf.upload_json(...)` / `await mf.aupload_json(...)`
+  accepts column dicts (lists or row-labelled), lists of record dicts, and
+  `{"columns": [...], "data": [...]}` split tables, returning a dataset
+  context. `mf.DataFrame(...)` now routes JSON-shaped inputs through
+  `upload_json` instead of converting the payload with `pd.DataFrame` directly,
+  and also accepts lists of records.
 - **Configurable table renderer**: `MemFrame(renderer="inline" | "pandas" |
   "polars")`. `inline` (default) and `pandas` return pandas DataFrames;
   `polars` returns polars DataFrames (install with `memframe[polars]`). Only

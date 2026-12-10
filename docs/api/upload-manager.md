@@ -34,8 +34,9 @@ Every upload format has synchronous and asynchronous forms:
 | `upload_csv(path)` | `await aupload_csv(path)` | CSV file |
 | `upload_parquet(path)` | `await aupload_parquet(path)` | Parquet file |
 | `upload_df(df, filename=None)` | `await aupload_df(df, filename=None)` | pandas DataFrame |
+| `upload_json(data, filename=None)` | `await aupload_json(data, filename=None)` | JSON-shaped dict/list payload |
 
-All six methods return a `ContextManager`.
+All eight methods return a `ContextManager`.
 
 ### Upload a CSV
 
@@ -85,20 +86,77 @@ dataset = mf.DataFrame(
 upload in-memory data. If you already have a pandas DataFrame, the explicit
 upload form is `mf.upload_df(frame, filename="customers.csv")`.
 
-The DataFrame path writes a temporary CSV, passes it through CSV ingestion, and
-then updates the registry with the requested filename. The temporary file is
-removed whether the upload succeeds or fails.
+The DataFrame path normalizes in-memory data to an Arrow table and inserts it
+directly; JSON-shaped dict/list inputs are routed through `upload_json`.
+
+### Upload JSON-shaped data
+
+```python
+dataset = mf.upload_json(payload, filename="customers")
+dataset = await mf.aupload_json(payload, filename="customers")
+```
+
+`upload_json` turns a JSON-shaped in-memory payload into a dataset without you
+building a pandas DataFrame first. It accepts:
+
+| Shape | Example |
+| --- | --- |
+| Column dict of lists | `{"name": ["Alice", "Bob"], "age": [24, 27]}` |
+| Row-labelled columns | `{"name": {0: "Alice", 1: "Bob"}, "age": {0: 24, 1: 27}}` |
+| Records | `[{"name": "Alice", "age": 24}, {"name": "Bob", "age": 27}]` |
+| Split table | `{"columns": ["name", "age"], "data": [["Alice", 24], ["Bob", 27]]}` |
+
+`OrderedDict` works anywhere a dict is accepted, and column order is preserved.
+
+```python
+payload = {
+    "columns": ["Name", "Age", "City"],
+    "data": [
+        ["Alice", 24, "New York"],
+        ["Bob", 27, "Los Angeles"],
+        ["Charlie", 22, "Chicago"],
+        ["David", 32, "Houston"],
+    ],
+}
+dataset = mf.upload_json(payload, filename="json_customers")
+dataset.head()
+```
+
+Notes:
+
+- A dict of dicts uses the inner keys as row labels. Labels are not stored —
+  tables are unordered — so add an explicit id column when the labels matter.
+- List-of-record inputs union their keys; a missing key becomes `NULL`.
+- The split shape is recognized when the payload has exactly the keys
+  `columns` and `data`, `columns` is a list of strings, and every entry of
+  `data` is a list or tuple. Row widths must match, otherwise
+  `ConfigurationError` is raised. A normal table whose only columns are
+  literally `columns`/`data` is treated as columnar unless it matches this shape.
+- Empty input, ragged rows, non-record lists, and scalar dict values raise
+  `ConfigurationError`.
+- Column typing follows the normal upload path: Arrow inference first, then the
+  heuristic detector; nested cell values fall back to text when Arrow cannot
+  infer them.
+- `filename` and `dtypes` behave exactly like `upload_df`. `columns`, `dtype`,
+  and `copy` mirror the pandas constructor options and are used by
+  `DataFrame(...)`.
+- `upload_json` accepts Python objects only; it does not parse JSON text or
+  files. Use `upload_csv`/`upload_parquet` for files, or call `json.loads(...)`
+  yourself first. A pandas DataFrame is also accepted and uploaded as-is.
 
 ### From in-memory data
 
-`mf.DataFrame(...)` is the pandas-style constructor: it builds a frame in
-memory from a `dict`, a `pd.DataFrame`, or an existing dataset context and
-uploads it to the upload schema, returning a dataset context. Other input types
-raise `ConfigurationError`. The pandas `index` parameter is not supported;
-`filename` and `dtypes` are optional memFrame extensions.
+`mf.DataFrame(...)` is the pandas-style constructor: it accepts a dict in any
+`upload_json` shape, a list of record dicts, a `pd.DataFrame`, or an existing
+dataset context, and uploads it to the upload schema. JSON-like inputs are
+routed through `upload_json` internally. Other input types raise
+`ConfigurationError`. The pandas `index` parameter is not supported; `filename`
+and `dtypes` are optional memFrame extensions.
 
 ```python
 dataset = mf.DataFrame({"id": [1, 2], "name": ["a", "b"]}, filename="built.csv")
+dataset = mf.DataFrame([{"id": 1, "name": "a"}, {"id": 2, "name": "b"}])
+dataset = mf.DataFrame({"columns": ["id", "name"], "data": [[1, "a"], [2, "b"]]})
 dataset = mf.DataFrame(pd.DataFrame({"id": [1, 2]}), dtypes={"id": "BIGINT"})
 dataset = mf.DataFrame(existing_dataset)   # snapshot into a new dataset
 ```
@@ -126,8 +184,10 @@ of fields use a padding/truncation fallback before they are copied.
 
 - Uploading before connecting raises `RuntimeError`.
 - A missing CSV or Parquet path raises `FileNotFoundError`.
-- `upload_df` raises `TypeError` for non-DataFrame values.
-- A DataFrame with no columns raises `ValueError`.
+- `upload_df` raises `ConfigurationError` for non-DataFrame values.
+- `upload_json` raises `ConfigurationError` for unsupported shapes, empty
+  input, ragged rows, or non-record lists.
+- A DataFrame with no columns raises `ConfigurationError`.
 
 ## API Reference
 
@@ -142,3 +202,5 @@ of fields use a padding/truncation fallback before they are copied.
         - upload_parquet
         - aupload_df
         - upload_df
+        - aupload_json
+        - upload_json

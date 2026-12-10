@@ -51,11 +51,14 @@ mf.DataFrame(
 )
 ```
 
-`data` must be a `ContextManager` (a dataset context), a `pandas.DataFrame`,
-or a `dict`. Other inputs raise `ConfigurationError`. A `ContextManager` is
-snapshotted into a new upload dataset, leaving the source untouched. Async
-code uses `await mf.aDataFrame(...)` with the same arguments. The pandas
-`index` parameter is not supported; dataset tables are unordered.
+`data` must be a `ContextManager` (a dataset context), a `pandas.DataFrame`, a
+dict in any `upload_json` shape (column lists, row-labelled columns, or
+`{"columns": [...], "data": [...]}`), or a list of record dicts. JSON-like
+inputs are routed through `upload_json` internally. Other inputs (including a
+list of lists) raise `ConfigurationError`. A `ContextManager` is snapshotted
+into a new upload dataset, leaving the source untouched. Async code uses
+`await mf.aDataFrame(...)` with the same arguments. The pandas `index`
+parameter is not supported; dataset tables are unordered.
 
 ```python
 people = mf.DataFrame(
@@ -63,6 +66,13 @@ people = mf.DataFrame(
     filename="people",
 )
 people.head()
+
+records = mf.DataFrame(
+    [{"name": "Alice", "score": 95.5}, {"name": "Bob", "score": 82.0}]
+)
+split = mf.DataFrame(
+    {"columns": ["name", "score"], "data": [["Alice", 95.5], ["Bob", 82.0]]}
+)
 ```
 
 `mf.DataFrame(ctx)` snapshots the current example table into a new dataset.

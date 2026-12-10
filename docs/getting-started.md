@@ -196,6 +196,7 @@ finally:
 dataset = await mf.aupload_csv("data/customers.csv")
 dataset = await mf.aupload_parquet("data/events.parquet")
 dataset = await mf.aDataFrame(frame, filename="customers")
+dataset = await mf.aupload_json(payload, filename="customers")
 ```
 
 Sync forms are also available:
@@ -204,7 +205,14 @@ Sync forms are also available:
 dataset = mf.upload_csv("data/customers.csv")
 dataset = mf.upload_parquet("data/events.parquet")
 dataset = mf.DataFrame(frame, filename="customers")
+dataset = mf.upload_json(payload, filename="customers")
 ```
+
+`upload_json` accepts a column dict (`{"name": [...], "age": [...]}`), a
+row-labelled dict (`{"name": {0: ..., 1: ...}}`), a list of record dicts, or a
+split table (`{"columns": [...], "data": [[...], ...]}`). See the
+[Upload Manager](api/upload-manager.md#upload-json-shaped-data) guide for the
+full pattern rules.
 
 ### Build from in-memory data
 
