@@ -13,10 +13,12 @@ from memframe.db_manager.setup import DatabaseBackend
 from memframe.exceptions import ConnectionNotReady, ConfigurationError
 from memframe.utils.async_sync import async_to_sync
 from memframe.utils.render import require_polars, validate_renderer
+from memframe.utils.json_table import normalize_json_table
 
 logger = logging.getLogger("memFrame")
 
-DataInput = Union[ContextManager, "pd.DataFrame", Dict[str, Any]]
+JsonTable = Union[Dict[str, Any], List[Dict[str, Any]], "pd.DataFrame"]
+DataInput = Union[ContextManager, "pd.DataFrame", Dict[str, Any], List[Dict[str, Any]]]
 
 
 class MemFrame(ContextManager, OpsMixin):
@@ -183,6 +185,49 @@ class MemFrame(ContextManager, OpsMixin):
     ) -> ContextManager:
         return await self.aupload_df(df, filename=filename, dtypes=dtypes)
 
+    async def aupload_json(
+        self,
+        data: JsonTable,
+        filename: Optional[str] = None,
+        dtypes: Optional[Dict[str, str]] = None,
+        *,
+        columns: Optional[List[str]] = None,
+        dtype: Any = None,
+        copy: Optional[bool] = None,
+    ) -> ContextManager:
+        """Upload a JSON-like table payload.
+
+        Accepts column mappings (lists or row-labelled dicts), a list of record
+        dicts, or a ``{"columns": [...], "data": [[...], ...]}`` split table.
+        ``columns``/``dtype``/``copy`` mirror the pandas constructor options
+        used by :meth:`DataFrame`. Returns the new dataset context.
+        """
+        df = normalize_json_table(
+            data, columns=columns, dtype=dtype, copy=copy
+        )
+        return await self._uploader._aupload_df(df, filename, dtypes=dtypes)
+
+    @async_to_sync
+    async def upload_json(
+        self,
+        data: JsonTable,
+        filename: Optional[str] = None,
+        dtypes: Optional[Dict[str, str]] = None,
+        *,
+        columns: Optional[List[str]] = None,
+        dtype: Any = None,
+        copy: Optional[bool] = None,
+    ) -> ContextManager:
+        """Synchronous form of :meth:`aupload_json`."""
+        return await self.aupload_json(
+            data,
+            filename=filename,
+            dtypes=dtypes,
+            columns=columns,
+            dtype=dtype,
+            copy=copy,
+        )
+
     # ── ops / context helpers ────────────────────────────────────
 
     def _ops(
@@ -245,11 +290,12 @@ class MemFrame(ContextManager, OpsMixin):
     ) -> ContextManager:
         """Pandas-style constructor: build a dataset from in-memory data.
 
-        Accepts a dataset ``ContextManager``, a ``pandas.DataFrame``, or a
-        ``dict`` and uploads the result as a new table, returning its dataset
-        context with the full operation surface. A ``ContextManager`` is
-        snapshotted first, leaving the source untouched. ``filename`` and
-        ``dtypes`` are memFrame extensions passed to :meth:`aupload_df`.
+        Accepts a dataset ``ContextManager``, a ``pandas.DataFrame``, a column
+        or record dict, a list of record dicts, or a JSON split table
+        (``{"columns": [...], "data": [...]}``). JSON-like inputs are routed
+        through :meth:`upload_json`; a ``ContextManager`` is snapshotted first,
+        leaving the source untouched. ``filename`` and ``dtypes`` are memFrame
+        extensions.
         """
         return await self.aDataFrame(
             data, columns=columns, dtype=dtype, copy=copy,
@@ -274,19 +320,22 @@ class MemFrame(ContextManager, OpsMixin):
                 "DataFrame() requires pandas for DataFrame conversion."
             ) from exc
 
-        if not isinstance(data, (ContextManager, pd.DataFrame, dict)):
-            raise ConfigurationError(
-                "DataFrame() data must be a ContextManager, pandas DataFrame, "
-                f"or dict; got {type(data).__name__}."
-            )
-
         if isinstance(data, ContextManager):
             data = await data.afull_table()
+        elif not isinstance(data, (pd.DataFrame, dict, list, tuple)):
+            raise ConfigurationError(
+                "DataFrame() data must be a ContextManager, pandas DataFrame, "
+                f"dict, or list of records; got {type(data).__name__}."
+            )
 
-        df = pd.DataFrame(data, columns=columns, dtype=dtype, copy=copy)
-        if df.empty or len(df.columns) == 0:
-            raise ConfigurationError("DataFrame() needs non-empty `data` to create a table.")
-        return await self.aupload_df(df, filename=filename, dtypes=dtypes)
+        return await self.aupload_json(
+            data,
+            filename=filename,
+            dtypes=dtypes,
+            columns=columns,
+            dtype=dtype,
+            copy=copy,
+        )
 
     async def __aenter__(self):
         await self.aconnect()

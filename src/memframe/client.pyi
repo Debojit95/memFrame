@@ -8,7 +8,8 @@ from memframe.db_manager.context import ContextManager
 if TYPE_CHECKING:
     import pandas as pd
 
-DataInput = Union[ContextManager, "pd.DataFrame", Dict[str, Any]]
+DataInput = Union[ContextManager, "pd.DataFrame", Dict[str, Any], List[Dict[str, Any]]]
+JsonTable = Union[Dict[str, Any], List[Dict[str, Any]], "pd.DataFrame"]
 
 
 class MemFrame(ContextManager):
@@ -67,6 +68,27 @@ class MemFrame(ContextManager):
 
     async def aupload_df(self, df: Any, filename: Optional[str] = ..., dtypes: Optional[Dict[str, str]] = ...) -> ContextManager: ...
     def upload_df(self, df: Any, filename: Optional[str] = ..., dtypes: Optional[Dict[str, str]] = ...) -> ContextManager: ...
+
+    async def aupload_json(
+        self,
+        data: JsonTable,
+        filename: Optional[str] = ...,
+        dtypes: Optional[Dict[str, str]] = ...,
+        *,
+        columns: Optional[List[str]] = ...,
+        dtype: Any = ...,
+        copy: Optional[bool] = ...,
+    ) -> ContextManager: ...
+    def upload_json(
+        self,
+        data: JsonTable,
+        filename: Optional[str] = ...,
+        dtypes: Optional[Dict[str, str]] = ...,
+        *,
+        columns: Optional[List[str]] = ...,
+        dtype: Any = ...,
+        copy: Optional[bool] = ...,
+    ) -> ContextManager: ...
 
     def memFrame(self, data_id: Optional[str] = ..., data: Any = ..., columns: Optional[List[str]] = ...) -> ContextManager: ...
     def _ops(self, data_id: Optional[str] = ..., data: Any = ..., columns: Optional[List[str]] = ...) -> ContextManager: ...
