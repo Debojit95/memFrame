@@ -152,3 +152,29 @@ def test_dataframe_snapshots_polars_context():
         assert copied.head(n=10).to_pandas()["a"].tolist() == [1, 2]
     finally:
         asyncio.run(instance.aclose())
+
+
+def test_upload_json_dict_skips_pandas_path(mf, monkeypatch):
+    from memframe.core.ingestion.upload.strategies.df import DfUploadStrategy
+
+    def boom(*args, **kwargs):
+        raise AssertionError("dict upload must not use the pandas path")
+
+    monkeypatch.setattr(DfUploadStrategy, "upload", boom)
+    ctx = mf.upload_json({"a": [1, 2]})
+    assert ctx.head(n=10)["a"].tolist() == [1, 2]
+
+
+def test_context_snapshot_is_server_side(mf, monkeypatch):
+    from memframe.wrappers.analytix.inspection import TableOpsWrapper
+
+    source = mf.upload_df(pd.DataFrame({"a": [1, 2]}), filename="snapshot_src")
+
+    def boom(*args, **kwargs):
+        raise AssertionError("context snapshot must not fetch the full table")
+
+    monkeypatch.setattr(TableOpsWrapper, "afull_table", boom)
+    copied = mf.DataFrame(source, columns=["a"], dtype="float64")
+    assert copied._data_id != source._data_id
+    assert copied.head(n=10)["a"].tolist() == [1.0, 2.0]
+

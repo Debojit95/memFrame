@@ -483,3 +483,40 @@ class Uploader(DuckDBUploadImpl, PostgresUploadImpl, ClickHouseUploadImpl):
 
         data_id = await DfUploadStrategy(self).upload(df, filename, dtypes=dtypes)
         return self._memframe_from_data_id(data_id)
+
+    async def _aupload_arrow(
+        self,
+        arrow_table: pa.Table,
+        filename: Optional[str] = None,
+        dtypes: Optional[Dict[str, str]] = None,
+    ) -> ContextManager:
+        from memframe.core.ingestion.upload.strategies.arrow import (
+            ArrowUploadStrategy,
+        )
+
+        data_id = await ArrowUploadStrategy(self).upload_table(
+            arrow_table, filename, dtypes=dtypes
+        )
+        return self._memframe_from_data_id(data_id)
+
+    async def _aupload_context(
+        self,
+        source: ContextManager,
+        filename: Optional[str] = None,
+        dtypes: Optional[Dict[str, str]] = None,
+        *,
+        columns: Optional[List[str]] = None,
+        dtype: Any = None,
+    ) -> ContextManager:
+        from memframe.core.ingestion.upload.strategies.context import (
+            ContextUploadStrategy,
+        )
+
+        data_id = await ContextUploadStrategy(self).upload(
+            source,
+            filename,
+            dtypes=dtypes,
+            columns=columns,
+            dtype=dtype,
+        )
+        return self._memframe_from_data_id(data_id)

@@ -1,10 +1,11 @@
 from collections import OrderedDict
 
 import pandas as pd
+import pyarrow as pa
 import pytest
 
 from memframe.exceptions import ConfigurationError
-from memframe.utils.json_table import normalize_json_table
+from memframe.utils.json_table import json_to_arrow, select_arrow_columns
 
 
 def _expected():
@@ -43,47 +44,57 @@ def _expected():
             {"Name": "Charlie", "Age": 22, "City": "Chicago"},
             {"Name": "David", "Age": 32, "City": "Houston"},
         ],
-        OrderedDict(
-            [
-                ("Name", OrderedDict([(0, "Alice"), (1, "Bob")])),
-                ("Age", OrderedDict([(0, 24), (1, 27)])),
-            ]
-        ),
     ],
 )
-def test_normalize_accepts_json_shapes(payload):
-    df = normalize_json_table(payload)
-    if isinstance(payload, OrderedDict):
-        assert df.to_dict("list") == {"Name": ["Alice", "Bob"], "Age": [24, 27]}
-    else:
-        assert df.to_dict("list") == _expected()
+def test_json_to_arrow_accepts_shapes(payload):
+    assert json_to_arrow(payload).to_pydict() == _expected()
+
+
+def test_ordered_dict_order_is_preserved():
+    payload = OrderedDict(
+        [
+            ("Name", OrderedDict([(0, "Alice"), (1, "Bob")])),
+            ("Age", OrderedDict([(0, 24), (1, 27)])),
+        ]
+    )
+    table = json_to_arrow(payload)
+    assert table.column_names == ["Name", "Age"]
+    assert table.to_pydict() == {"Name": ["Alice", "Bob"], "Age": [24, 27]}
 
 
 def test_column_order_is_preserved():
-    df = normalize_json_table({"b": [2], "a": [1]})
-    assert list(df.columns) == ["b", "a"]
+    table = json_to_arrow({"b": [2], "a": [1]})
+    assert table.column_names == ["b", "a"]
 
 
-def test_pandas_dataframe_passes_through():
-    frame = pd.DataFrame({"a": [1, 2]})
-    assert normalize_json_table(frame) is frame
+def test_columns_option_selects_orders_and_pads_missing():
+    table = json_to_arrow({"a": [1], "b": [2]}, columns=["c", "a"])
+    assert table.column_names == ["c", "a"]
+    assert table.to_pydict() == {"c": [None], "a": [1]}
 
 
-def test_polars_dataframe_converts_to_pandas():
-    pl = pytest.importorskip("polars")
-    assert normalize_json_table(pl.DataFrame({"a": [1, 2]})).to_dict("list") == {
-        "a": [1, 2]
-    }
+def test_missing_record_keys_become_nulls():
+    table = json_to_arrow([{"a": 1}, {"b": 2}])
+    assert table.to_pydict() == {"a": [1, None], "b": [None, 2]}
 
 
-def test_columns_option_selects_and_orders():
-    df = normalize_json_table({"a": [1], "b": [2], "c": [3]}, columns=["c", "a"])
-    assert list(df.columns) == ["c", "a"]
+def test_nested_cells_are_stringified():
+    table = json_to_arrow({"meta": [{"x": 1}, [1, 2]]})
+    values = table.to_pydict()["meta"]
+    assert values[0] == '{"x": 1}'
+    assert values[1] == "[1, 2]"
 
 
-def test_dtype_and_copy_options():
-    df = normalize_json_table({"a": [1, 2]}, dtype="float64", copy=True)
-    assert df["a"].tolist() == [1.0, 2.0]
+def test_mixed_types_fall_back_to_string():
+    table = json_to_arrow({"a": [1, "two", None]})
+    assert table.to_pydict() == {"a": ["1", "two", None]}
+
+
+def test_select_arrow_columns_pads_missing():
+    table = pa.table({"a": [1, 2]})
+    out = select_arrow_columns(table, ["b", "a"])
+    assert out.column_names == ["b", "a"]
+    assert out.to_pydict() == {"b": [None, None], "a": [1, 2]}
 
 
 @pytest.mark.parametrize(
@@ -99,18 +110,24 @@ def test_dtype_and_copy_options():
         [{"a": 1}, ["not", "a", "record"]],
         {"columns": ["a", "b"], "data": [[1]]},
         {"a": 1},
+        {"a": {"x": 1}, "b": [2]},
     ],
 )
 def test_invalid_shapes_raise(payload):
     with pytest.raises(ConfigurationError):
-        normalize_json_table(payload)
+        json_to_arrow(payload)
 
 
 def test_empty_split_table_raises():
     with pytest.raises(ConfigurationError):
-        normalize_json_table({"columns": [], "data": []})
+        json_to_arrow({"columns": [], "data": []})
 
 
 def test_empty_column_values_raise():
     with pytest.raises(ConfigurationError):
-        normalize_json_table({"a": []})
+        json_to_arrow({"a": []})
+
+
+def test_uneven_column_values_raise():
+    with pytest.raises(ConfigurationError):
+        json_to_arrow({"a": [1], "b": [2, 3]})

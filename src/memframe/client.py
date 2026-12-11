@@ -1,10 +1,9 @@
 import logging
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 import importlib.metadata
 
-if TYPE_CHECKING:
-    import pandas as pd
+import pandas as pd
 
 from memframe.db_manager.connection import ConnectorManager
 from memframe.db_manager.context import ContextManager
@@ -13,12 +12,39 @@ from memframe.db_manager.setup import DatabaseBackend
 from memframe.exceptions import ConnectionNotReady, ConfigurationError
 from memframe.utils.async_sync import async_to_sync
 from memframe.utils.render import require_polars, validate_renderer
-from memframe.utils.json_table import normalize_json_table
+from memframe.utils.json_table import json_to_arrow, select_arrow_columns
 
 logger = logging.getLogger("memFrame")
 
 JsonTable = Union[Dict[str, Any], List[Dict[str, Any]], "pd.DataFrame"]
 DataInput = Union[ContextManager, "pd.DataFrame", Dict[str, Any], List[Dict[str, Any]]]
+
+
+def _is_polars_table(value: Any) -> bool:
+    return not isinstance(value, pd.DataFrame) and hasattr(value, "to_arrow") and hasattr(
+        value, "schema"
+    )
+
+
+def _apply_pandas_options(df, columns, dtype, copy):
+    """Pandas-constructor options for user-supplied DataFrames."""
+    if columns is not None:
+        df = df.reindex(columns=list(columns))
+    if dtype is not None:
+        df = df.astype(dtype)
+    if copy:
+        df = df.copy()
+    if df.empty or len(df.columns) == 0:
+        raise ConfigurationError("DataFrame() needs non-empty `data` to create a table.")
+    return df
+
+
+def _dtype_overrides(columns, dtype, dtypes):
+    overrides = dict(dtypes or {})
+    if dtype is not None:
+        for col in columns:
+            overrides.setdefault(col, dtype)
+    return overrides or None
 
 
 class MemFrame(ContextManager, OpsMixin):
@@ -199,13 +225,29 @@ class MemFrame(ContextManager, OpsMixin):
 
         Accepts column mappings (lists or row-labelled dicts), a list of record
         dicts, or a ``{"columns": [...], "data": [[...], ...]}`` split table.
-        ``columns``/``dtype``/``copy`` mirror the pandas constructor options
-        used by :meth:`DataFrame`. Returns the new dataset context.
+        Dict/list payloads are converted directly to Arrow — no pandas. A
+        pandas DataFrame is uploaded through the pandas path because the caller
+        supplied one. ``columns``/``dtype``/``copy`` mirror the DataFrame
+        constructor options. Returns the new dataset context.
         """
-        df = normalize_json_table(
-            data, columns=columns, dtype=dtype, copy=copy
+        if isinstance(data, pd.DataFrame):
+            df = _apply_pandas_options(data, columns, dtype, copy)
+            return await self._uploader._aupload_df(df, filename, dtypes=dtypes)
+
+        if _is_polars_table(data):
+            arrow_table = data.to_arrow()
+            if columns is not None:
+                arrow_table = select_arrow_columns(arrow_table, columns)
+        else:
+            arrow_table = json_to_arrow(data, columns=columns)
+
+        if arrow_table.num_rows == 0 or arrow_table.num_columns == 0:
+            raise ConfigurationError("upload_json needs non-empty tabular data")
+
+        overrides = _dtype_overrides(arrow_table.column_names, dtype, dtypes)
+        return await self._uploader._aupload_arrow(
+            arrow_table, filename=filename, dtypes=overrides
         )
-        return await self._uploader._aupload_df(df, filename, dtypes=dtypes)
 
     @async_to_sync
     async def upload_json(
@@ -242,12 +284,6 @@ class MemFrame(ContextManager, OpsMixin):
             data = data_id
             data_id = None
         if data is not None:
-            try:
-                import pandas as pd
-            except ImportError as exc:
-                raise ImportError(
-                    "ops(data=...) requires pandas for DataFrame conversion."
-                ) from exc
             if isinstance(data, pd.DataFrame):
                 df = data
             else:
@@ -292,10 +328,10 @@ class MemFrame(ContextManager, OpsMixin):
 
         Accepts a dataset ``ContextManager``, a ``pandas.DataFrame``, a column
         or record dict, a list of record dicts, or a JSON split table
-        (``{"columns": [...], "data": [...]}``). JSON-like inputs are routed
-        through :meth:`upload_json`; a ``ContextManager`` is snapshotted first,
-        leaving the source untouched. ``filename`` and ``dtypes`` are memFrame
-        extensions.
+        (``{"columns": [...], "data": [...]}``). JSON-like inputs are converted
+        directly to Arrow (no pandas); a ``ContextManager`` is copied
+        server-side with ``CREATE TABLE AS SELECT``, leaving the source
+        untouched. ``filename`` and ``dtypes`` are memFrame extensions.
         """
         return await self.aDataFrame(
             data, columns=columns, dtype=dtype, copy=copy,
@@ -313,21 +349,14 @@ class MemFrame(ContextManager, OpsMixin):
         dtypes: Optional[Dict[str, str]] = None,
     ) -> ContextManager:
         """Asynchronous form of :meth:`DataFrame`."""
-        try:
-            import pandas as pd
-        except ImportError as exc:
-            raise ImportError(
-                "DataFrame() requires pandas for DataFrame conversion."
-            ) from exc
-
         if isinstance(data, ContextManager):
-            data = await data.afull_table()
-        elif not isinstance(data, (pd.DataFrame, dict, list, tuple)):
-            raise ConfigurationError(
-                "DataFrame() data must be a ContextManager, pandas DataFrame, "
-                f"dict, or list of records; got {type(data).__name__}."
+            return await self._uploader._aupload_context(
+                data,
+                filename=filename,
+                dtypes=dtypes,
+                columns=columns,
+                dtype=dtype,
             )
-
         return await self.aupload_json(
             data,
             filename=filename,

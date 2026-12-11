@@ -47,6 +47,20 @@ def test_context_input_copies_to_new_dataset(connected_memframe):
     assert source.head(n=10)["a"].tolist() == [1, 2]
 
 
+def test_context_input_with_columns_and_dtype(connected_memframe):
+    source = connected_memframe.upload_df(
+        pd.DataFrame({"a": [1, 2], "b": [3, 4]}),
+        filename="df_constructor_options_source",
+    )
+    copied = connected_memframe.DataFrame(
+        source, columns=["b", "a"], dtype="float64"
+    )
+
+    assert copied._data_id != source._data_id
+    assert list(copied.columns) == ["b", "a"]
+    assert copied.head(n=10)["b"].tolist() == [3.0, 4.0]
+
+
 def test_filename_and_dtypes_extensions(connected_memframe):
     ctx = connected_memframe.DataFrame(
         {"id": [1, 2]},
