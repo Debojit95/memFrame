@@ -54,11 +54,13 @@ mf.DataFrame(
 `data` must be a `ContextManager` (a dataset context), a `pandas.DataFrame`, a
 dict in any `upload_json` shape (column lists, row-labelled columns, or
 `{"columns": [...], "data": [...]}`), or a list of record dicts. JSON-like
-inputs are routed through `upload_json` internally. Other inputs (including a
-list of lists) raise `ConfigurationError`. A `ContextManager` is snapshotted
-into a new upload dataset, leaving the source untouched. Async code uses
-`await mf.aDataFrame(...)` with the same arguments. The pandas `index`
-parameter is not supported; dataset tables are unordered.
+inputs are converted directly to Arrow; pandas is used only for a supplied
+`pd.DataFrame`. Other inputs (including a list of lists) raise
+`ConfigurationError`. A `ContextManager` is copied server-side into a new
+upload dataset (`CREATE TABLE AS SELECT`), leaving the source untouched without
+downloading the full table. Async code uses `await mf.aDataFrame(...)` with the
+same arguments. The pandas `index` parameter is not supported; dataset tables
+are unordered.
 
 ```python
 people = mf.DataFrame(
@@ -75,7 +77,7 @@ split = mf.DataFrame(
 )
 ```
 
-`mf.DataFrame(ctx)` snapshots the current example table into a new dataset.
+`mf.DataFrame(ctx)` copies the current example table server-side into a new dataset.
 
 !!! note
     `MemFrame` is the connection class; `mf.DataFrame` is the pandas-style

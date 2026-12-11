@@ -10,14 +10,23 @@ to [Semantic Versioning](https://semver.org/).
 - **JSON-shaped uploads**: `mf.upload_json(...)` / `await mf.aupload_json(...)`
   accepts column dicts (lists or row-labelled), lists of record dicts, and
   `{"columns": [...], "data": [...]}` split tables, returning a dataset
-  context. `mf.DataFrame(...)` now routes JSON-shaped inputs through
-  `upload_json` instead of converting the payload with `pd.DataFrame` directly,
-  and also accepts lists of records.
+  context. Dict/list payloads are converted directly to Arrow without
+  constructing pandas; pandas is used only when you pass a `pd.DataFrame`.
+- **Server-side dataset copies**: `mf.DataFrame(existing_context)` now copies
+  the dataset with `CREATE TABLE AS SELECT` instead of downloading the full
+  table into the client. `columns`, `dtype`, and `dtypes` are applied in SQL.
 - **Configurable table renderer**: `MemFrame(renderer="inline" | "pandas" |
   "polars")`. `inline` (default) and `pandas` return pandas DataFrames;
   `polars` returns polars DataFrames (install with `memframe[polars]`). Only
   top-level table results are converted — scalars, lists, dicts, Series, and
   figures are unchanged — and cache hits are converted on replay.
+
+### Performance
+- Parquet uploads stream Arrow batches instead of reading the whole file and
+  casting it as one table.
+- PostgreSQL Arrow inserts spool the COPY buffer to a temporary file when it
+  exceeds 8 MB, bounding client memory for large uploads.
+
 
 ## [0.20.0] - 2026-12-07
 

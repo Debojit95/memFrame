@@ -127,38 +127,45 @@ Notes:
 - A dict of dicts uses the inner keys as row labels. Labels are not stored —
   tables are unordered — so add an explicit id column when the labels matter.
 - List-of-record inputs union their keys; a missing key becomes `NULL`.
+- Dict/list payloads are converted directly to Arrow. pandas is never
+  constructed for these shapes; it is used only when you pass a
+  `pd.DataFrame` yourself.
 - The split shape is recognized when the payload has exactly the keys
   `columns` and `data`, `columns` is a list of strings, and every entry of
   `data` is a list or tuple. Row widths must match, otherwise
   `ConfigurationError` is raised. A normal table whose only columns are
   literally `columns`/`data` is treated as columnar unless it matches this shape.
-- Empty input, ragged rows, non-record lists, and scalar dict values raise
-  `ConfigurationError`.
+- Empty input, ragged rows, non-record lists, heterogeneous column shapes, and
+  scalar dict values raise `ConfigurationError`.
 - Column typing follows the normal upload path: Arrow inference first, then the
-  heuristic detector; nested cell values fall back to text when Arrow cannot
-  infer them.
-- `filename` and `dtypes` behave exactly like `upload_df`. `columns`, `dtype`,
-  and `copy` mirror the pandas constructor options and are used by
-  `DataFrame(...)`.
+  heuristic detector. Nested dict/list cell values are stored as JSON text.
+- `columns=` selects and orders columns; names not present in the payload are
+  added as all-`NULL` columns. `dtype`/`dtypes` are applied at the database
+  schema level, and `filename` behaves exactly like `upload_df`.
 - `upload_json` accepts Python objects only; it does not parse JSON text or
   files. Use `upload_csv`/`upload_parquet` for files, or call `json.loads(...)`
-  yourself first. A pandas DataFrame is also accepted and uploaded as-is.
+  yourself first. A pandas DataFrame is also accepted and uploaded through the
+  pandas path.
 
 ### From in-memory data
 
 `mf.DataFrame(...)` is the pandas-style constructor: it accepts a dict in any
 `upload_json` shape, a list of record dicts, a `pd.DataFrame`, or an existing
 dataset context, and uploads it to the upload schema. JSON-like inputs are
-routed through `upload_json` internally. Other input types raise
-`ConfigurationError`. The pandas `index` parameter is not supported; `filename`
-and `dtypes` are optional memFrame extensions.
+converted directly to Arrow through `upload_json`; no pandas frame is built.
+Other input types raise `ConfigurationError`. The pandas `index` parameter is
+not supported; `filename` and `dtypes` are optional memFrame extensions.
+
+Copying an existing dataset context (`mf.DataFrame(ctx)`) is done server-side
+with `CREATE TABLE AS SELECT`: the full table is never downloaded into the
+client, and `columns`, `dtype`, and `dtypes` are applied in SQL.
 
 ```python
 dataset = mf.DataFrame({"id": [1, 2], "name": ["a", "b"]}, filename="built.csv")
 dataset = mf.DataFrame([{"id": 1, "name": "a"}, {"id": 2, "name": "b"}])
 dataset = mf.DataFrame({"columns": ["id", "name"], "data": [[1, "a"], [2, "b"]]})
 dataset = mf.DataFrame(pd.DataFrame({"id": [1, 2]}), dtypes={"id": "BIGINT"})
-dataset = mf.DataFrame(existing_dataset)   # snapshot into a new dataset
+dataset = mf.DataFrame(existing_dataset)   # server-side snapshot
 ```
 
 ## Column Names

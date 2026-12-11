@@ -210,7 +210,8 @@ dataset = mf.upload_json(payload, filename="customers")
 
 `upload_json` accepts a column dict (`{"name": [...], "age": [...]}`), a
 row-labelled dict (`{"name": {0: ..., 1: ...}}`), a list of record dicts, or a
-split table (`{"columns": [...], "data": [[...], ...]}`). See the
+split table (`{"columns": [...], "data": [[...], ...]}`). Dict/list payloads
+are converted directly to Arrow — no pandas is constructed. See the
 [Upload Manager](api/upload-manager.md#upload-json-shaped-data) guide for the
 full pattern rules.
 
