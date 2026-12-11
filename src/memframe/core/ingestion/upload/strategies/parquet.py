@@ -14,12 +14,15 @@ from memframe.core.indexing import assert_user_columns
 
 logger = logging.getLogger("memFrame")
 
+_BATCH_SIZE = 100_000
+
 
 class ParquetUploadStrategy(UploadStrategy):
     """Upload pipeline for Parquet files.
 
-    Types come directly from the Parquet schema (no sampling needed); the
-    table is created typed and data is streamed with proper conversion.
+    The file is streamed in Arrow batches: schema inference comes from the
+    Parquet metadata, and each batch is cast and inserted separately so a large
+    file never has to be materialised as one table.
     """
 
     async def upload(
@@ -39,7 +42,9 @@ class ParquetUploadStrategy(UploadStrategy):
             # ponytail: one transaction — create+insert+register commit together,
             # so a failed upload never leaves an orphan table with no data_id.
             async with self._uploader._backend.transaction():
-                row_count = await self._create_table_from_parquet(table_name, str(file_path), dtypes)
+                row_count = await self._create_table_from_parquet(
+                    table_name, str(file_path), dtypes
+                )
                 await self._register(data_id, file_path.name, table_name, row_count)
         except BaseException:
             await self._uploader._drop_upload_on_failure(table_name)
@@ -50,15 +55,13 @@ class ParquetUploadStrategy(UploadStrategy):
     async def _create_table_from_parquet(
         self, table_name: str, file_path: str, dtypes: Optional[Dict[str, str]] = None
     ) -> int:
-        arrow_table = pq.read_table(file_path)
-        original_names = arrow_table.schema.names
+        parquet = pq.ParquetFile(file_path)
+        arrow_schema = parquet.schema_arrow
+        original_names = arrow_schema.names
         columns = self._uploader._make_unique_column_names(original_names)
         assert_user_columns(original_names)
 
-        # Phase 1: Infer types directly from Parquet schema (no sampling needed!)
-        schema = self._infer_types_from_parquet(arrow_table, columns)
-
-        # User override wins over the native Parquet schema
+        schema = self._infer_types_from_schema(arrow_schema, columns)
         schema = self._uploader._apply_dtype_override(schema, columns, dtypes)
 
         schema_name = self._uploader._backend.upload_schema
@@ -68,47 +71,38 @@ class ParquetUploadStrategy(UploadStrategy):
             final_table = f'{schema_name}."{table_name}"'
 
         await self._uploader.create_schema_if_not_exists(schema_name)
-
-        # Phase 2: Create table with proper types directly
         await self._uploader._create_final_table_typed(final_table, columns, schema)
 
-        # Phase 3: Stream Parquet with proper type conversion
-        await self._insert_parquet_typed(final_table, arrow_table, columns, schema)
+        target_schema = pa.schema(
+            [
+                pa.field(
+                    col,
+                    self._uploader._postgres_type_to_arrow(
+                        schema.get(col, {}).get("postgres_type", "TEXT")
+                    ),
+                )
+                for col in columns
+            ]
+        )
 
-        # No casting phase needed! Types are already correct.
-        row_count = await self._uploader.fetchval(f"SELECT COUNT(*) FROM {final_table}")
-        return row_count
+        for batch in parquet.iter_batches(batch_size=_BATCH_SIZE):
+            table = pa.Table.from_batches([batch]).rename_columns(columns)
+            await self._uploader._insert_arrow_table(
+                final_table, table.cast(target_schema)
+            )
 
-    def _infer_types_from_parquet(
-        self, arrow_table: pa.Table, columns: List[str]
+        return await self._uploader.fetchval(f"SELECT COUNT(*) FROM {final_table}")
+
+    def _infer_types_from_schema(
+        self, arrow_schema: pa.Schema, columns: List[str]
     ) -> Dict[str, Dict[str, Any]]:
-        """Infer types from Parquet schema (already has types!)."""
         schema = {}
-        for i, col in enumerate(columns):
-            pa_field = arrow_table.schema.field(i)
-            pg_type = self._uploader._arrow_type_to_postgres(pa_field.type)
-            schema[col] = {"postgres_type": pg_type, "clickhouse_type": self._uploader._postgres_type_to_clickhouse(pg_type), "is_nullable": pa_field.nullable}
+        for index, col in enumerate(columns):
+            field = arrow_schema.field(index)
+            pg_type = self._uploader._arrow_type_to_postgres(field.type)
+            schema[col] = {
+                "postgres_type": pg_type,
+                "clickhouse_type": self._uploader._postgres_type_to_clickhouse(pg_type),
+                "is_nullable": field.nullable,
+            }
         return schema
-
-    async def _insert_parquet_typed(
-        self,
-        table_name: str,
-        arrow_table: pa.Table,
-        columns: List[str],
-        schema: Dict[str, Dict[str, Any]],
-    ) -> None:
-        """Insert Parquet data with proper type conversion."""
-        # Build target schema
-        field_list = []
-        for col in columns:
-            pg_type = schema.get(col, {}).get("postgres_type", "TEXT")
-            arrow_type = self._uploader._postgres_type_to_arrow(pg_type)
-            field_list.append(pa.field(col, arrow_type))
-
-        target_schema = pa.schema(field_list)
-
-        # Rename and cast
-        full_table = arrow_table.rename_columns(columns)
-        full_table = full_table.cast(target_schema)
-
-        await self._uploader._insert_arrow_table(table_name, full_table)

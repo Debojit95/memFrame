@@ -1,5 +1,6 @@
 import csv
 import io
+import tempfile
 from typing import Any, Dict, List
 
 import pyarrow as pa
@@ -33,7 +34,9 @@ class PostgresUploadImpl:
         # double precision: ""`. Substitute `\N` (Postgres TEXT-format NULL
         # convention) and tell Postgres `null='\N'`.
         NULL_MARKER = "\\N"
-        with io.BytesIO() as buf:
+        with tempfile.SpooledTemporaryFile(
+            max_size=8 * 1024 * 1024, mode="w+b"
+        ) as buf:
             text_writer = io.TextIOWrapper(buf, encoding="utf-8", write_through=True, newline="")
             writer = csv.writer(text_writer, quoting=csv.QUOTE_MINIMAL)
             for batch in full_table.to_batches(max_chunksize=10000):
