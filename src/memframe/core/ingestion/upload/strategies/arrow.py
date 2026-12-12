@@ -15,6 +15,8 @@ from memframe.exceptions import ConfigurationError
 
 logger = logging.getLogger("memFrame")
 
+_INSERT_BATCH_SIZE = 100_000
+
 
 class ArrowUploadStrategy(UploadStrategy):
     """Upload pipeline shared by pandas and JSON-shaped in-memory inputs.
@@ -91,8 +93,11 @@ class ArrowUploadStrategy(UploadStrategy):
                         for col in columns
                     ]
                 )
-                typed_table = arrow_table.cast(target_schema)
-                await self._uploader._insert_arrow_table(final_table, typed_table)
+                # Cast and insert one batch at a time so the whole table is not
+                # duplicated just for the target schema.
+                for batch in arrow_table.to_batches(max_chunksize=_INSERT_BATCH_SIZE):
+                    chunk = pa.Table.from_batches([batch]).cast(target_schema)
+                    await self._uploader._insert_arrow_table(final_table, chunk)
 
                 # Sample and re-infer types to catch string→date/int/float
                 # patterns Arrow inference misses.
