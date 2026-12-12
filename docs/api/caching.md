@@ -109,6 +109,11 @@ A hit deserializes the payload and returns the original type. `describe`,
 `info`, `null_analysis`, `corr`, `cov`, and all scalar/dict/list stats use
 this path.
 
+Actual payloads are capped at **64 MB encoded** (parquet for DataFrames, JSON
+for other types). Larger results are returned normally but are **not cached**;
+a repeat call simply re-executes. Use `preview_rows=N` to keep large results
+cacheable, or prefer operations that store a `ref` table.
+
 ## Validity
 
 Each row stores:

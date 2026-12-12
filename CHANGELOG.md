@@ -24,6 +24,12 @@ to [Semantic Versioning](https://semver.org/).
 ### Performance
 - Parquet uploads stream Arrow batches instead of reading the whole file and
   casting it as one table.
+- In-memory uploads cast and insert Arrow in 100,000-row batches, avoiding a
+  full second copy for the target schema.
+- `ctx.full_table()` loads a single DataFrame per request/chunk instead of
+  building rows, records, and a frame in sequence.
+- Deep-cache actual payloads are capped at 64 MB encoded; larger results are
+  returned but not cached. Legacy cache reloads fetch only the result columns.
 - PostgreSQL Arrow inserts spool the COPY buffer to a temporary file when it
   exceeds 8 MB, bounding client memory for large uploads.
 

@@ -170,6 +170,10 @@ Parameters:
 
 Invalid or non-positive `chunk_size` raises `OperationError`.
 
+An unchunked call materialises the entire table as one DataFrame. For large
+tables pass `chunk_size` and consume the async iterator; chunks are fetched and
+converted one at a time, so the full result never has to coexist in memory.
+
 ## Summary Methods
 
 ### `info`

@@ -88,6 +88,8 @@ upload form is `mf.upload_df(frame, filename="customers.csv")`.
 
 The DataFrame path normalizes in-memory data to an Arrow table and inserts it
 directly; JSON-shaped dict/list inputs are routed through `upload_json`.
+Inserts are batched (100,000 rows), and the target-schema cast is applied per
+batch, so the uploaded table is not duplicated in memory for the cast.
 
 ### Upload JSON-shaped data
 
