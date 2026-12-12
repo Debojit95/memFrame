@@ -158,6 +158,31 @@ class GeneralTableOps:
             normalized.append(new_record)
         return normalized
 
+    async def _normalize_frame_by_type(
+        self, df: pd.DataFrame, table: str, schema: str
+    ) -> pd.DataFrame:
+        """Frame equivalent of ``_normalize_records_by_type`` (date columns)."""
+        if df.empty:
+            return df
+        column_types = await self._get_column_types(table, schema)
+        date_columns = {
+            col for col, dtype in column_types.items()
+            if str(dtype).lower() in ("date", "date32")
+        }
+        for col in date_columns:
+            if col not in df.columns:
+                continue
+            series = df[col]
+            if pd.api.types.is_datetime64_any_dtype(series):
+                df[col] = series.dt.date
+            elif series.dtype == object:
+                df[col] = series.map(
+                    lambda value: value.date()
+                    if isinstance(value, datetime)
+                    else value
+                )
+        return df
+
     async def _get_table_dataframe(
         self, table: str, schema: str, columns: Optional[List[str]] = None
     ) -> pd.DataFrame:
@@ -944,15 +969,12 @@ class GeneralTableOps:
                 async def iterator():
                     offset = 0
                     while True:
-                        rows = await self._fetch(
+                        df = await self.db.fetch_df(
                             f"SELECT {column_clause} FROM {qualified} {self._limit_offset(chunk_size, offset)}"
                         )
-                        if not rows:
+                        if df.empty:
                             break
-
-                        records = self._rows_to_records(rows)
-                        records = await self._normalize_records_by_type(records, table, schema)
-                        yield pd.DataFrame.from_records(records)
+                        yield await self._normalize_frame_by_type(df, table, schema)
                         offset += chunk_size
 
                 return self._success_response(
@@ -963,12 +985,12 @@ class GeneralTableOps:
                     chunk_size=chunk_size,
                 )
 
-            rows = await self._fetch(f"SELECT {column_clause} FROM {qualified}")
-            records = self._rows_to_records(rows)
-            records = await self._normalize_records_by_type(records, table, schema)
-            df = pd.DataFrame.from_records(records)
+            df = await self.db.fetch_df(
+                f"SELECT {column_clause} FROM {qualified}"
+            )
+            df = await self._normalize_frame_by_type(df, table, schema)
 
-            msg = f"Returned full table '{table}' with {len(records)} rows"
+            msg = f"Returned full table '{table}' with {len(df)} rows"
             if selected and len(selected) < 20:
                 msg += f" (columns: {', '.join(selected)})"
 
@@ -976,7 +998,7 @@ class GeneralTableOps:
                 involved_cols=selected,
                 message=msg,
                 result=df,
-                result_metadata={"row_count": len(records), "full_table": True},
+                result_metadata={"row_count": len(df), "full_table": True},
             )
         except Exception as e:
             return self._error_response(f"dataframe_full_table error: {str(e)}\n{traceback.format_exc()}")
