@@ -8,6 +8,7 @@ import io
 import json
 import logging
 import math
+import tempfile
 import time
 from contextlib import asynccontextmanager
 from functools import wraps
@@ -22,6 +23,15 @@ from memframe.core.analytix.sql import SQL_CACHE_SCOPE
 from memframe.exceptions import OperationError
 
 logger = logging.getLogger("memFrame.cache")
+
+# Deep-cache actual payloads must fit into one registry parameter (base64 for
+# ClickHouse); beyond this we skip caching instead of buffering huge results.
+MAX_ACTUAL_PAYLOAD_BYTES = 64 * 1024 * 1024
+_ACTUAL_SPOOL_BYTES = 8 * 1024 * 1024
+
+
+class _ActualPayloadTooLarge(Exception):
+    """Encoded actual result exceeds the deep-cache payload limit."""
 
 
 @asynccontextmanager
@@ -196,10 +206,21 @@ class CacheManager:
     @classmethod
     def _encode_actual(cls, value: Any) -> tuple[str, bytes]:
         if isinstance(value, pd.DataFrame):
-            buf = io.BytesIO()
-            value.to_parquet(buf, index=True)
-            return "parquet", buf.getvalue()
-        return "json", json.dumps(cls._encode_value(value)).encode("utf-8")
+            with tempfile.SpooledTemporaryFile(
+                max_size=_ACTUAL_SPOOL_BYTES, mode="w+b"
+            ) as buf:
+                value.to_parquet(buf, index=True)
+                buf.seek(0)
+                data = buf.read()
+            fmt = "parquet"
+        else:
+            data = json.dumps(cls._encode_value(value)).encode("utf-8")
+            fmt = "json"
+        if len(data) > MAX_ACTUAL_PAYLOAD_BYTES:
+            raise _ActualPayloadTooLarge(
+                f"{len(data)} bytes exceeds {MAX_ACTUAL_PAYLOAD_BYTES}"
+            )
+        return fmt, data
 
     @classmethod
     def _decode_actual(cls, fmt: str, data: bytes) -> Any:
@@ -508,11 +529,21 @@ class CacheManager:
             return None
 
     # ── table load / store ─────────────────────────────────────────
-    async def _load_generated_table(self, backend, qualified: str) -> Optional[pd.DataFrame]:
+    async def _load_generated_table(
+        self,
+        backend,
+        qualified: str,
+        columns: Optional[List[str]] = None,
+    ) -> Optional[pd.DataFrame]:
         start = time.perf_counter()
         try:
             preview = getattr(backend, "preview_rows", None)
-            sql = f"SELECT * FROM {qualified}"
+            col_clause = (
+                ", ".join(self._quote_col(c, backend) for c in columns)
+                if columns
+                else "*"
+            )
+            sql = f"SELECT {col_clause} FROM {qualified}"
             if preview:
                 sql += f" LIMIT {int(preview)}"
             df = await backend.fetch_df(sql)
@@ -948,8 +979,16 @@ class CacheManager:
                             else:
                                 bare, sch = row[0], row[1]
                                 sch = sch or backend.cache_schema
+                                cols = result_cols or manager._ref_columns(
+                                    {
+                                        "involved_cols": involved,
+                                        "generated_cols": generated,
+                                    }
+                                )
                                 cached = await manager._load_generated_table(
-                                    backend, manager._qualify(sch, bare, backend)
+                                    backend,
+                                    manager._qualify(sch, bare, backend),
+                                    cols,
                                 )
                                 if cached is not None:
                                     logger.info(
@@ -1018,6 +1057,12 @@ class CacheManager:
                                         result.get("result")
                                     )
                                     cache_kind = "actual"
+                                except _ActualPayloadTooLarge as exc:
+                                    logger.info(
+                                        "[cache] actual payload over limit; not cached for %s: %s",
+                                        payload["method_name"], exc,
+                                    )
+                                    store_deep = False
                                 except Exception as exc:
                                     logger.warning(
                                         "[cache] actual encode failed for %s: %s",
@@ -1155,6 +1200,11 @@ class CacheManager:
                                             or []
                                         )
                                         result_cols = json.dumps(manager._ref_columns(result))
+                                    except _ActualPayloadTooLarge as exc:
+                                        logger.info(
+                                            "[cache] actual payload over limit; not cached for %s: %s",
+                                            payload["method_name"], exc,
+                                        )
                                     except Exception as exc:
                                         logger.warning(
                                             "[cache] actual encode failed for %s: %s",

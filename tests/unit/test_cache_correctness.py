@@ -390,6 +390,21 @@ class TestAnnotatedKinds:
         ))
         assert fmt == "parquet"
 
+    def test_actual_payload_over_limit_is_not_cached(self, mf, uploaded, monkeypatch):
+        import memframe.cache.cache_manager as cache_mod
+
+        monkeypatch.setattr(cache_mod, "MAX_ACTUAL_PAYLOAD_BYTES", 1)
+        ops = ActualFrameOps(mf, uploaded._data_id)
+
+        first = asyncio.run(ops.do())
+        second = asyncio.run(ops.do())
+
+        assert second["result"].equals(first["result"])
+        assert "result_metadata" not in second
+        assert asyncio.run(mf._backend.fetchval(
+            "SELECT COUNT(*) FROM memframe_csv_registry.memframe_cache_payloads"
+        )) == 0
+
     def test_clear_cache_removes_actual_payloads(self, mf, uploaded):
         ops = ActualOps(mf, uploaded._data_id)
         asyncio.run(ops.do())
