@@ -263,6 +263,7 @@ class DataSortingOps:
                     na_position=na_position,
                     output_columns=output_cols,
                     cache_kind="actual",
+                    preview_aware=True,
                     new_table=table,
                     order_kind=None,
                     order_table=None,

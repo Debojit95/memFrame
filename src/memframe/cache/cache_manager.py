@@ -568,10 +568,6 @@ class CacheManager:
         result_cols: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         cached = strip_hidden(cached)
-        if kind == "actual":
-            preview = getattr(payload.get("_backend"), "preview_rows", None)
-            if preview and isinstance(cached, pd.DataFrame):
-                cached = cached.head(int(preview)).copy()
         stored: Dict[str, Any] = {}
         if envelope:
             try:
@@ -580,6 +576,11 @@ class CacheManager:
                     stored = parsed
             except Exception:
                 stored = {}
+
+        if kind == "actual" and stored.get("preview_aware"):
+            preview = getattr(payload.get("_backend"), "preview_rows", None)
+            if preview and isinstance(cached, pd.DataFrame):
+                cached = cached.head(int(preview)).copy()
 
         generated = stored.get("new_columns")
         if not isinstance(generated, list) or not generated:

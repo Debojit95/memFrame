@@ -3,6 +3,7 @@ import asyncio
 import pandas as pd
 
 from memframe import MemFrame
+from memframe.cache import record_call
 from memframe.wrappers.analytix.groupby_stats import GroupByStatsWrapper
 from memframe.wrappers.analytix.sorting import SortingWrapper
 
@@ -162,5 +163,34 @@ def test_sorting_preview_uses_ref_so_larger_preview_works(tmp_path):
         assert second["result_metadata"]["from_cache"] is True
         assert len(second["result"]) == 20
         assert second["result"]["x"].iloc[0] == 19
+    finally:
+        asyncio.run(mf.aclose())
+
+
+class _RawActualOps:
+    def __init__(self, mf, data_id):
+        self._memframe = mf
+        self._data_id = data_id
+
+    @record_call(deep_cache=True)
+    async def do(self):
+        return {
+            "is_error": False,
+            "cache_kind": "actual",
+            "result": pd.DataFrame({"x": [1, 2]}),
+        }
+
+
+def test_unmarked_actual_is_not_preview_sliced(tmp_path):
+    db = tmp_path / "preview_unmarked.duckdb"
+    mf = _open(db, 1)
+    try:
+        ctx = asyncio.run(mf.aupload_df(_frame(), filename="unmarked"))
+        ops = _RawActualOps(mf, ctx._data_id)
+        first = asyncio.run(ops.do())
+        second = asyncio.run(ops.do())
+        assert second["result_metadata"]["from_cache"] is True
+        assert len(first["result"]) == 2
+        assert len(second["result"]) == 2
     finally:
         asyncio.run(mf.aclose())

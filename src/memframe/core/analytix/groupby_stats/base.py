@@ -513,7 +513,11 @@ class GroupByStatsOps:
                             f"DROP TABLE IF EXISTS {output_qualified}"
                         )
                         response_table = None
-                        ref_meta.update(cache_kind="actual", owns_table=False)
+                        ref_meta.update(
+                            cache_kind="actual",
+                            owns_table=False,
+                            preview_aware=True,
+                        )
                     else:
                         response_table = output_table
                         ref_meta.update(
@@ -609,7 +613,7 @@ class GroupByStatsOps:
                 await self._exec(f"DROP TABLE IF EXISTS {output_qualified}")
 
             cache_meta = (
-                {"cache_kind": "actual", "owns_table": False}
+                {"cache_kind": "actual", "owns_table": False, "preview_aware": True}
                 if auto_output and not keep_ref
                 else {
                     "cache_kind": "ref", "ref_schema": schema,
