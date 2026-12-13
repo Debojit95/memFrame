@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 import pandas as pd
 
 from memframe.core.analytix._fetch import fetch_df as _fetch_df_rows
+from memframe.core.analytix._cache_flags import deep_cache_active
 from memframe.db_manager.adapters.base import DatabaseAdapter
 from memframe.core.analytix._generated import markers_table
 from memframe.utils.helper import SQLIdentifierSanitizer
@@ -485,18 +486,40 @@ class GroupByStatsOps:
                         ref_table=output_table, owns_table=True, mutates=True,
                     )
             else:
-                df = await self._fetch_preview(output_table, schema, preview_cols)
-                if auto_output:
-                    # Aggregate only: the payload is the result, no table.
-                    await self._exec(f"DROP TABLE IF EXISTS {output_qualified}")
-                    response_table = None
-                    ref_meta.update(cache_kind="actual", owns_table=False)
-                else:
-                    response_table = output_table
-                    ref_meta.update(
-                        cache_kind="ref", ref_schema=schema,
-                        ref_table=output_table, owns_table=True,
+                if (
+                    auto_output
+                    and deep_cache_active()
+                    and getattr(self.db, "preview_rows", None)
+                ):
+                    # Keep the aggregate table as a ref so a later preview_rows
+                    # change can be served without re-executing.
+                    df = await self._fetch_preview(
+                        output_table, schema, preview_cols
                     )
+                    response_table = None
+                    ref_meta.update(
+                        cache_kind="ref",
+                        ref_schema=schema,
+                        ref_table=output_table,
+                        owns_table=True,
+                    )
+                else:
+                    df = await self._fetch_preview(
+                        output_table, schema, preview_cols
+                    )
+                    if auto_output:
+                        # Aggregate only: the payload is the result, no table.
+                        await self._exec(
+                            f"DROP TABLE IF EXISTS {output_qualified}"
+                        )
+                        response_table = None
+                        ref_meta.update(cache_kind="actual", owns_table=False)
+                    else:
+                        response_table = output_table
+                        ref_meta.update(
+                            cache_kind="ref", ref_schema=schema,
+                            ref_table=output_table, owns_table=True,
+                        )
 
             return self._success_response(
                 f"Group-by aggregation on {list(agg_spec.keys())}",
@@ -575,10 +598,24 @@ class GroupByStatsOps:
 
             new_columns = ["cnt", "event_rate"]
             preview_cols = safe_group_cols + new_columns
+            keep_ref = (
+                auto_output
+                and deep_cache_active()
+                and getattr(self.db, "preview_rows", None)
+            )
             df = await self._fetch_preview(output_table, schema, preview_cols)
 
-            if auto_output:
+            if auto_output and not keep_ref:
                 await self._exec(f"DROP TABLE IF EXISTS {output_qualified}")
+
+            cache_meta = (
+                {"cache_kind": "actual", "owns_table": False}
+                if auto_output and not keep_ref
+                else {
+                    "cache_kind": "ref", "ref_schema": schema,
+                    "ref_table": output_table, "owns_table": True,
+                }
+            )
 
             return self._success_response(
                 f"Event rate (per {unit}) grouped by {safe_group_cols}",
@@ -586,14 +623,7 @@ class GroupByStatsOps:
                 new_table=None if auto_output else output_table,
                 new_columns=new_columns,
                 group_cols=safe_group_cols,
-                **(
-                    {"cache_kind": "actual", "owns_table": False}
-                    if auto_output
-                    else {
-                        "cache_kind": "ref", "ref_schema": schema,
-                        "ref_table": output_table, "owns_table": True,
-                    }
-                ),
+                **cache_meta,
             )
 
         except Exception as e:

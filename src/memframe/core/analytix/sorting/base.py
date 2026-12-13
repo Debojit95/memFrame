@@ -3,6 +3,7 @@ import traceback
 import pandas as pd
 
 from memframe.core.analytix._fetch import fetch_df as _fetch_df_rows
+from memframe.core.analytix._cache_flags import deep_cache_active
 from memframe.db_manager.adapters.base import DatabaseAdapter
 from memframe.core.indexing import (
     HIDDEN_COLUMNS, MF_IDX, mf_idx_sql_type, select_mf_idx_dtype, strip_hidden,
@@ -239,8 +240,15 @@ class DataSortingOps:
             preview_limit = getattr(self.db, "preview_rows", None)
 
             # A preview does not need a full sorted table. Let DuckDB use its
-            # Top-N operator and cache only the small result payload.
-            if not return_ctx and chunk_size is None and preview_limit:
+            # Top-N operator and cache only the small result payload. When a
+            # deep-cache replay is possible, use the ref path instead so a later
+            # preview_rows change can be served without re-executing.
+            if (
+                not return_ctx
+                and chunk_size is None
+                and preview_limit
+                and not deep_cache_active()
+            ):
                 sample = await _fetch_df_rows(
                     self.db,
                     f"SELECT {plain_select} FROM {qualified} "

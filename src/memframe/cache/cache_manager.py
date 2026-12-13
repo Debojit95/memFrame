@@ -20,6 +20,7 @@ import pandas as pd
 from memframe.core.indexing import MF_IDX, strip_hidden
 from memframe.core.ingestion.datatype_detector import Backend
 from memframe.core.analytix.sql import SQL_CACHE_SCOPE
+from memframe.core.analytix._cache_flags import deep_cache_scope
 from memframe.exceptions import OperationError
 
 logger = logging.getLogger("memFrame.cache")
@@ -567,6 +568,10 @@ class CacheManager:
         result_cols: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         cached = strip_hidden(cached)
+        if kind == "actual":
+            preview = getattr(payload.get("_backend"), "preview_rows", None)
+            if preview and isinstance(cached, pd.DataFrame):
+                cached = cached.head(int(preview)).copy()
         stored: Dict[str, Any] = {}
         if envelope:
             try:
@@ -1013,7 +1018,8 @@ class CacheManager:
                             )
 
                     # --- Execute ---
-                    result = await func(self, *args, **kwargs)
+                    with deep_cache_scope(is_deep):
+                        result = await func(self, *args, **kwargs)
                     generated_table_name = None
                     schema = None
                     cache_kind = None
