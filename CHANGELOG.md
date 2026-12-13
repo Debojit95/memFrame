@@ -26,7 +26,8 @@ to [Semantic Versioning](https://semver.org/).
   deep-cached sorting previews / aggregate-only group-bys store a `ref` to the
   full result table. Reconnecting with a different `preview_rows` is a cache
   hit with the new view size, never a miss. Generated columns (`fillna`, etc.)
-  remain full-length in the table and cache.
+  remain full-length in the table and cache. ClickHouse ref replay also treats
+  a stored `order_limit` of `0` as unbounded (it previously returned no rows).
 
 ### Performance
 - Parquet uploads stream Arrow batches instead of reading the whole file and

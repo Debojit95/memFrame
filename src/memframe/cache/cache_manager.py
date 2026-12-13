@@ -354,7 +354,7 @@ class CacheManager:
                 src_cols = ", ".join(
                     f"s.{self._quote_col(c, backend)}" for c in columns
                 )
-                order_limit_now = order_limit
+                order_limit_now = order_limit or None
                 if preview:
                     order_limit_now = (
                         min(int(preview), int(order_limit_now))
@@ -365,17 +365,19 @@ class CacheManager:
                     # Only join the rows needed for the preview. Joining the
                     # full permutation and sorting the full source defeats the
                     # narrow-order-table design.
+                    position = self._quote_col("position", backend)
                     order_source = (
-                        f"(SELECT {self._quote_col(MF_IDX, backend)}, position "
-                        f"FROM {qualified_order} ORDER BY position "
+                        f"(SELECT {self._quote_col(MF_IDX, backend)}, {position} "
+                        f"FROM {qualified_order} ORDER BY {position} "
                         f"LIMIT {int(order_limit_now)})"
                     )
+                position = self._quote_col("position", backend)
                 sql = (
                     f"SELECT {src_cols} FROM {qualified} s "
                     f"JOIN {order_source} o "
                     f"ON s.{self._quote_col(MF_IDX, backend)} = "
                     f"o.{self._quote_col(MF_IDX, backend)} "
-                    f'ORDER BY o."position"'
+                    f"ORDER BY o.{position}"
                 )
                 limit = None
             elif order_kind == "mf_idx":
