@@ -21,6 +21,13 @@ to [Semantic Versioning](https://semver.org/).
   top-level table results are converted — scalars, lists, dicts, Series, and
   figures are unchanged — and cache hits are converted on replay.
 
+### Fixed
+- `preview_rows` is applied when replaying cached `actual` payloads, and
+  deep-cached sorting previews / aggregate-only group-bys store a `ref` to the
+  full result table. Reconnecting with a different `preview_rows` is a cache
+  hit with the new view size, never a miss. Generated columns (`fillna`, etc.)
+  remain full-length in the table and cache.
+
 ### Performance
 - Parquet uploads stream Arrow batches instead of reading the whole file and
   casting it as one table.

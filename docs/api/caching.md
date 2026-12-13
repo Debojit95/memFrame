@@ -114,6 +114,17 @@ for other types). Larger results are returned normally but are **not cached**;
 a repeat call simply re-executes. Use `preview_rows=N` to keep large results
 cacheable, or prefer operations that store a `ref` table.
 
+`preview_rows` is applied when a hit is replayed, not when the entry is stored.
+Changing it — including reconnecting to the same database with a different
+value — never invalidates an entry. Ref entries reload with the current
+preview. For deep-cached sorting previews and aggregate-only group-bys, a
+`ref` to the full result table is kept when `preview_rows` is set, so a later
+larger or unbounded preview is served from cache. Preview-aware actual
+payloads (aggregate-only group-bys) are sliced to the current preview on
+replay; other actual payloads (correlation matrices, reports) are replayed as
+stored. `fillna` and other generated-column operations always cache a ref to
+the full table; only the returned view is capped.
+
 ## Validity
 
 Each row stores:

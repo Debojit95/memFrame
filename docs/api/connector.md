@@ -102,8 +102,15 @@ for row-returning operations (sort, filter, selection, merge, reshape,
 arithmetic, comparison, datetime including `datetime_diff`, window,
 cumulative, grouped cumulative, cleaning, grouped fillna, group-by, and the
 mutating inspection methods). The source or generated table still contains
-every row; only the returned preview is capped. Cache hits apply the same
-limit.
+every row; only the returned preview is capped. Generated or mutated columns
+(for example the output of `fillna`) always cover the full table, and cached
+refs keep the full table too.
+
+`preview_rows` is a view setting only: it is not part of the cache key, so
+changing it (including across sessions/reconnects) does not cause a cache
+miss. Ref entries reload with the current preview; actual payloads are stored
+untruncated when deep caching is on and are sliced to the current preview at
+replay.
 
 ```python
 mf = MemFrame(
