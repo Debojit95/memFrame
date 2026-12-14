@@ -14,7 +14,7 @@ an upload operation:
 
 ```python
 # ctx is defined in the Example Data setup
-result = ctx.compare("salary >= bonus")
+ctx["high_earner"] = ctx.compare("salary >= bonus")
 ```
 
 `compare` generates one boolean column, so it can be named with assignment:
@@ -56,13 +56,13 @@ Pass a single string expression — a predicate of the form `<column> <operator>
 ```python
 # ctx is defined in the Example Data setup
 
-sample = ctx.compare("salary >= bonus")
+ctx["high_earner"] = ctx.compare("salary >= bonus")
 ```
 
 ```python
 # ctx is defined in the Example Data setup
 
-sample = await ctx.acompare("region == category")
+await ctx.aset("region_eq_category", await ctx.acompare("region == category"))
 ```
 
 The expression is parsed by `src/memframe/utils/str_compare_parser.py`.
@@ -75,13 +75,13 @@ Pass the two columns and the operator as three separate arguments:
 ```python
 # ctx is defined in the Example Data setup
 
-sample = ctx.compare("salary", "bonus", ">=")
+ctx["salary_ge_bonus"] = ctx.compare("salary", "bonus", ">=")
 ```
 
 ```python
 # ctx is defined in the Example Data setup
 
-sample = await ctx.acompare("date", "event_time", "<")
+await ctx.aset("date_lt_event_time", await ctx.acompare("date", "event_time", "<"))
 ```
 
 Both forms route identically; pick the expression form for compact,
@@ -118,8 +118,8 @@ The result column is named `cmp_<col1>_<op>_<col2>`, where `<op>` is
 The returned DataFrame contains the two compared columns plus the result column:
 
 ```python
-sample = ctx.compare("A >= B")
-print(sample)
+ctx["a_ge_b"] = ctx.compare("A >= B")
+print(ctx.head())
 #    A  B  cmp_A_ge_B
 # 0  1  2       False
 # 1  5  4        True

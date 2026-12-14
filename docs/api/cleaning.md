@@ -14,7 +14,7 @@ an upload operation:
 
 ```python
 # ctx is defined in the Example Data setup
-result = ctx.fillna(column="score", method="mean")
+ctx["score_filled"] = ctx.fillna(column="score", method="mean")
 ```
 
 The same methods are also available from `ctx.clean`.
@@ -59,15 +59,18 @@ dictionary, mask, or `None`. Invalid operations raise `OperationError`.
 ```python
 # ctx is defined in the Example Data setup
 
-cleaned_sample = ctx.fillna(column="score", method="mean")
+ctx["score_filled"] = ctx.fillna(column="score", method="mean")
 ```
 
 ```python
 # ctx is defined in the Example Data setup
 
-cleaned_sample = await ctx.afilter_valid(
-    column="region",
-    valid_values=["North", "South"],
+await ctx.aset(
+    "region_valid",
+    await ctx.afilter_valid(
+        column="region",
+        valid_values=["North", "South"],
+    ),
 )
 ```
 
@@ -116,18 +119,21 @@ operation to the matching core implementation. Pass `dtype` to override
 detection.
 
 ```python
-result = ctx.fillna(
+ctx["score_filled_mean"] = ctx.fillna(
     column="score",
     method="mean",
 )
 ```
 
 ```python
-result = await ctx.afillna(
-    column="notes",
-    method="constant",
-    value="unknown",
-    dtype="categorical",
+await ctx.aset(
+    "notes_filled",
+    await ctx.afillna(
+        column="notes",
+        method="constant",
+        value="unknown",
+        dtype="categorical",
+    ),
 )
 ```
 
@@ -163,15 +169,18 @@ trailing, `backward` fills leading, `both` fills both; leading NaNs stay NaN
 under the default `forward`).
 
 ```python
-result = ctx.interpolate(column="score")
+ctx["score_interpolated"] = ctx.interpolate(column="score")
 ```
 
 ```python
-result = await ctx.ainterpolate(
-    column="score",
-    limit=1,
-    limit_direction="both",
-    limit_area="inside",
+await ctx.aset(
+    "score_interpolated_limited",
+    await ctx.ainterpolate(
+        column="score",
+        limit=1,
+        limit_direction="both",
+        limit_area="inside",
+    ),
 )
 ```
 
@@ -192,7 +201,7 @@ pandas upcasts the same way). Non-numeric columns fail; pass
 `dtype="numeric"` only to override a misdetected numeric column.
 
 ```python
-result = ctx.interpolate(column="score", order_by="date")
+ctx["score_interpolated_ordered"] = ctx.interpolate(column="score", order_by="date")
 ```
 
 `order_by` accepts one column or a list. Duplicate order keys make ties
@@ -208,7 +217,7 @@ writes `NULL`); `regex=True` matches patterns on text columns instead of exact
 equality.
 
 ```python
-result = ctx.replace(column="region", to_replace={"North": "N", "South": "S"})
+ctx["region_replaced"] = ctx.replace(column="region", to_replace={"North": "N", "South": "S"})
 ```
 
 ```python
@@ -279,11 +288,11 @@ upper bounds become `NULL`. This is range enforcement, not pandas-style
 clamping to the boundary value.
 
 ```python
-result = ctx.clip(column="salary", lower=0, upper=250000)
+ctx["salary_clipped"] = ctx.clip(column="salary", lower=0, upper=250000)
 ```
 
 ```python
-result = await ctx.aclip(column="score", lower=0, upper=100)
+await ctx.aset("score_clipped", await ctx.aclip(column="score", lower=0, upper=100))
 ```
 
 Parameters:
@@ -300,11 +309,11 @@ Parameters:
 greater than `z_thresh` become `NULL`.
 
 ```python
-result = ctx.drop_outliers(column="salary", z_thresh=3.0)
+ctx["salary_outliers_dropped"] = ctx.drop_outliers(column="salary", z_thresh=3.0)
 ```
 
 ```python
-result = await ctx.adrop_outliers(column="sales", z_thresh=2.5)
+await ctx.aset("sales_outliers_dropped", await ctx.adrop_outliers(column="sales", z_thresh=2.5))
 ```
 
 ### `to_numeric`
@@ -344,16 +353,19 @@ result = await raw_ctx.ato_numeric(column="amount_raw")
 dictionary. Unmapped values keep their original value.
 
 ```python
-result = ctx.map_values(
+ctx["region_mapped"] = ctx.map_values(
     column="region",
     mapping={"North": "N", "South": "S"},
 )
 ```
 
 ```python
-result = await ctx.amap_values(
-    column="category",
-    mapping={"A": "Alpha", "B": "Beta"},
+await ctx.aset(
+    "category_mapped",
+    await ctx.amap_values(
+        column="category",
+        mapping={"A": "Alpha", "B": "Beta"},
+    ),
 )
 ```
 
@@ -363,16 +375,19 @@ result = await ctx.amap_values(
 non-null values to `NULL`.
 
 ```python
-result = ctx.filter_valid(
+ctx["region_valid"] = ctx.filter_valid(
     column="region",
     valid_values=["North", "South"],
 )
 ```
 
 ```python
-result = await ctx.afilter_valid(
-    column="region",
-    valid_values=["North"],
+await ctx.aset(
+    "region_valid_compact",
+    await ctx.afilter_valid(
+        column="region",
+        valid_values=["North"],
+    ),
 )
 ```
 
@@ -384,7 +399,7 @@ result = await ctx.afilter_valid(
 with `other_label`.
 
 ```python
-result = ctx.compress_rare(
+ctx["region_compressed"] = ctx.compress_rare(
     column="region",
     min_count=3,
     other_label="other",
@@ -392,10 +407,13 @@ result = ctx.compress_rare(
 ```
 
 ```python
-result = await ctx.acompress_rare(
-    column="category",
-    min_count=5,
-    other_label="rare",
+await ctx.aset(
+    "category_compressed",
+    await ctx.acompress_rare(
+        column="category",
+        min_count=5,
+        other_label="rare",
+    ),
 )
 ```
 
@@ -407,11 +425,11 @@ result = await ctx.acompress_rare(
 the cleaned value to `NULL`.
 
 ```python
-result = ctx.fix_dates(column="date")
+ctx["date_fixed"] = ctx.fix_dates(column="date")
 ```
 
 ```python
-result = await ctx.afix_dates(column="event_time")
+await ctx.aset("event_time_fixed", await ctx.afix_dates(column="event_time"))
 ```
 
 ### `clip_dates`
@@ -420,7 +438,7 @@ result = await ctx.afix_dates(column="event_time")
 range become `NULL`.
 
 ```python
-result = ctx.clip_dates(
+ctx["date_clipped"] = ctx.clip_dates(
     column="date",
     min_dt="2020-01-01",
     max_dt="2025-12-31",
@@ -428,7 +446,10 @@ result = ctx.clip_dates(
 ```
 
 ```python
-result = await ctx.aclip_dates(column="event_time", min_dt="2023-01-01")
+await ctx.aset(
+    "event_time_clipped",
+    await ctx.aclip_dates(column="event_time", min_dt="2023-01-01"),
+)
 ```
 
 Parameters:
