@@ -102,7 +102,7 @@ Each terminal method has a synchronous and asynchronous form:
 sample = ctx.agg(group_cols="region", agg_dict={"sales": ["sum", "mean"]})
 sample = ctx.groupby("region").agg({"sales": ["sum"], "age": ["max"]})
 sample = ctx.groupby("region").mean("sales")
-sample = ctx.groupby("region").sum("sales", map_feature=True)
+ctx["total_sales"] = ctx.groupby("region").sum("sales", map_feature=True)
 ```
 
 ```python
@@ -199,10 +199,10 @@ The cache stores a source `ref`, not the intermediate group table. Without
 is retained.
 
 ```python
-result = ctx.groupby("region").agg({"sales": ["sum"]}, map_feature=True)
+ctx["sales_sum"] = ctx.groupby("region").agg({"sales": ["sum"]}, map_feature=True)
 # original table now has: region, sales, sales_sum
 
-result = ctx.groupby("region").sum("sales", map_feature=True)
+ctx["sales_sum"] = ctx.groupby("region").sum("sales", map_feature=True)
 # same row-aligned mapping for a single-statistic builder call
 ```
 

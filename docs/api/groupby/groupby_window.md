@@ -26,17 +26,17 @@ two equivalent entry points:
 ```python
 # ctx is defined in the Example Data setup
 
-result = ctx.groupby("region").rolling(3, order_by="date").mean("sales")
-result = ctx.groupby("region").expanding(order_by="date").sum("sales")
+ctx["group_roll_mean"] = ctx.groupby("region").rolling(3, order_by="date").mean("sales")
+ctx["group_exp_sum"] = ctx.groupby("region").expanding(order_by="date").sum("sales")
 ```
 
 ```python
 # ctx is defined in the Example Data setup
 
-result = await ctx.groupby("region").arolling(
+await ctx.aset("group_roll_mean", await ctx.groupby("region").arolling(
     column="sales", window=3, func="mean",
     group_cols="region", order_by="date",
-)
+))
 ```
 
 !!! note
@@ -124,28 +124,28 @@ form (`mean` / `amean`, …):
 ```python
 # ctx is defined in the Example Data setup
 
-sample = ctx.groupby("region").rolling(3, order_by="date").mean("sales")
-sample = ctx.groupby("region").expanding(order_by="date").sum("sales")
+ctx["group_roll_mean"] = ctx.groupby("region").rolling(3, order_by="date").mean("sales")
+ctx["group_exp_sum"] = ctx.groupby("region").expanding(order_by="date").sum("sales")
 sample = ctx.groupby("region").rolling(3, order_by="date").agg("sales", ["sum", "mean"])
 ```
 
 ```python
 # ctx is defined in the Example Data setup
 
-sample = await ctx.groupby("region").arolling(
+await ctx.aset("group_roll_mean", await ctx.groupby("region").arolling(
     column="sales", window=3, func="mean",
     group_cols="region", order_by="date",
-)
-sample = await ctx.groupby("region").aexpanding(
+))
+await ctx.aset("group_exp_sum", await ctx.groupby("region").aexpanding(
     column="sales", func="sum", group_cols="region", order_by="date",
-)
+))
 ```
 
 `order_by` is optional — omit it to use the natural `_mf_idx` order inside each group:
 
 ```python
-sample = ctx.groupby("region").rolling(3).mean("sales")
-sample = ctx.groupby("region").expanding().sum("sales")
+ctx["group_roll_mean_natural"] = ctx.groupby("region").rolling(3).mean("sales")
+ctx["group_exp_sum_natural"] = ctx.groupby("region").expanding().sum("sales")
 ```
 
 ## Common Parameters
@@ -219,15 +219,15 @@ Pass several group columns to partition by their combination — the
 window restarts at every distinct key tuple:
 
 ```python
-result = ctx.groupby("region", "date").rolling(3, order_by="date").sum("sales")
+ctx["group_roll_sum"] = ctx.groupby("region", "date").rolling(3, order_by="date").sum("sales")
 # column: sales_rolling_sum_w3_by_region_month
 ```
 
 ```python
-result = await ctx.groupby("region", "date").aexpanding(
+await ctx.aset("group_exp_mean", await ctx.groupby("region", "date").aexpanding(
     column="sales", func="mean",
     group_cols=["region", "month"], order_by="date",
-)
+))
 ```
 
 Direct calls accept the same shapes — a single name or a list:
@@ -266,9 +266,9 @@ rows of each group are `NULL`. Pass `min_periods=1` to aggregate the partial
 window instead:
 
 ```python
-result = ctx.groupby("region").rolling(3, order_by="date").mean("sales")
-result = ctx.groupby("region").rolling(3, order_by="date", min_periods=1).mean("sales")
-result = ctx.groupby("region").rolling(7, order_by="date").quantile("sales", q=0.9)
+ctx["group_roll_mean"] = ctx.groupby("region").rolling(3, order_by="date").mean("sales")
+ctx["group_roll_mean_min1"] = ctx.groupby("region").rolling(3, order_by="date", min_periods=1).mean("sales")
+ctx["group_roll_q90"] = ctx.groupby("region").rolling(7, order_by="date").quantile("sales", q=0.9)
 ```
 
 `center=True` shifts the frame forward `(window - 1) // 2` rows and `closed`
@@ -319,8 +319,8 @@ Expanding mirrors rolling with an unbounded frame (first row of each
 group through the current row) plus `min_periods`:
 
 ```python
-result = ctx.groupby("region").expanding(order_by="date").sum("sales")
-result = ctx.groupby("region").expanding(order_by="date", min_periods=3).mean("sales")
+ctx["group_exp_sum"] = ctx.groupby("region").expanding(order_by="date").sum("sales")
+ctx["group_exp_mean_min3"] = ctx.groupby("region").expanding(order_by="date", min_periods=3).mean("sales")
 ```
 
 ## EWM
@@ -329,7 +329,7 @@ Grouped EWM runs the same blockwise SQL engine as the ungrouped `ewm`,
 partitioned by the group columns:
 
 ```python
-result = ctx.groupby("region").ewm(span=3, order_by="date").mean("sales")
+ctx["group_ewm_mean"] = ctx.groupby("region").ewm(span=3, order_by="date").mean("sales")
 result = ctx.groupby("region").ewm(
     span=3, order_by="date", adjust=False,
 ).agg("sales", ["mean", "var"])
@@ -385,11 +385,10 @@ swaps it in with `EXCHANGE TABLES`. The response carries a preview DataFrame
 and `@record_call` stores a ref to the source.
 
 ```python
-result = ctx.groupby("region").rolling(3, order_by="date").agg(
+ctx["group_roll_mean"] = ctx.groupby("region").rolling(3, order_by="date").agg(
     "sales", ["mean"]
 )
 # source now has: region, month, sales, sales_rolling_mean_w3_by_region
-# result (preview) has: sales, region, month, sales_rolling_mean_w3_by_region
 ```
 
 Rules:

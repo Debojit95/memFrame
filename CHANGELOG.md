@@ -85,6 +85,9 @@ to [Semantic Versioning](https://semver.org/).
   (`set`, `set(0)`) returns a clear error with an example.
 
 ### Documentation
+- **Assignment in operation examples**: single-column examples across cleaning,
+  comparison, cumulative, datetime, window, transform, grouped operations, and
+  insert now use `ctx["name"] = ...` instead of a `result` variable.
 - **SQL Runner**: `docs/api/sql.md` documents dataset-bound `ctx.run_sql`,
   root `mf.run_sql`, `{table}` binding, result shapes, read-only mode, params,
   and cache/refresh behaviour.

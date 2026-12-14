@@ -17,14 +17,14 @@ Users normally call group-by cumulative methods through the unified
 ```python
 # ctx is defined in the Example Data setup
 
-result = ctx.groupby("region").cumsum("sales", order_col="date")
-result = ctx.groupby("region").cummean("score")
+ctx["group_ytd"] = ctx.groupby("region").cumsum("sales", order_col="date")
+ctx["group_running_avg"] = ctx.groupby("region").cummean("score")
 ```
 
 ```python
 # ctx is defined in the Example Data setup
 
-result = await ctx.groupby("region").acumsum("sales", order_col="date")
+await ctx.aset("group_ytd", await ctx.groupby("region").acumsum("sales", order_col="date"))
 ```
 
 !!! note
@@ -80,22 +80,21 @@ an assignment the automatic name
 # ctx is defined in the Example Data setup
 
 ctx["group_ytd"] = ctx.groupby("region").cumsum("sales", order_col="date")
-ctx["running_avg"] = ctx.groupby("region").cummean("score")
-sample = ctx.groupby("region", "date").cumcount("id")
+ctx["group_running_avg"] = ctx.groupby("region").cummean("score")
+ctx["group_cum_count"] = ctx.groupby("region", "date").cumcount("id")
 ```
 
 ```python
 # ctx is defined in the Example Data setup
 
-response = await ctx.groupby("region").acumsum("sales", order_col="date")
-await ctx.aset("group_ytd", response)
+await ctx.aset("group_ytd", await ctx.groupby("region").acumsum("sales", order_col="date"))
 ```
 
 `order_col` is optional — omit it to use physical row order:
 
 ```python
-sample = ctx.groupby("region").cumsum("sales")
-sample = ctx.groupby("region").cummean("score")
+ctx["group_ytd_natural"] = ctx.groupby("region").cumsum("sales")
+ctx["group_running_avg_natural"] = ctx.groupby("region").cummean("score")
 ```
 
 ## Common Parameters
@@ -124,11 +123,11 @@ Running sum within each group via `SUM(col) OVER (PARTITION BY …
 ORDER BY … ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)`.
 
 ```python
-result = ctx.groupby("region").cumsum("sales", order_col="date")
+ctx["group_ytd"] = ctx.groupby("region").cumsum("sales", order_col="date")
 ```
 
 ```python
-result = await ctx.groupby("region").acumsum("sales", order_col="date")
+await ctx.aset("group_ytd", await ctx.groupby("region").acumsum("sales", order_col="date"))
 ```
 
 ### `cumprod`
@@ -137,7 +136,7 @@ Running product within each group via `EXP(SUM(LN(NULLIF(col, 0)))
 OVER ({window_spec}))`. Zeros are skipped rather than zeroing the tail.
 
 ```python
-result = ctx.groupby("region").cumprod("sales", order_col="date")
+ctx["group_cum_prod"] = ctx.groupby("region").cumprod("sales", order_col="date")
 ```
 
 Negative inputs abort the whole operation with `is_error True` (engines
@@ -151,8 +150,8 @@ Running extrema within each group via `MAX(col)` / `MIN(col)` over the
 same partitioned window frame.
 
 ```python
-result = ctx.groupby("region").cummax("sales", order_col="date")
-result = ctx.groupby("region").cummin("sales", order_col="date")
+ctx["group_running_max"] = ctx.groupby("region").cummax("sales", order_col="date")
+ctx["group_running_min"] = ctx.groupby("region").cummin("sales", order_col="date")
 ```
 
 ### `cummean`
@@ -170,7 +169,7 @@ ctx["running_avg"] = ctx.groupby("region").cummean("score")
 Running non-null count within each group via `COUNT(col)`.
 
 ```python
-result = ctx.groupby("region").cumcount("id", order_col="date")
+ctx["group_cum_count"] = ctx.groupby("region").cumcount("id", order_col="date")
 ```
 
 The result column is `BIGINT` on PostgreSQL/DuckDB and `Int64` on
@@ -183,8 +182,8 @@ Running **population** (not sample) statistics within each group:
 `stddevPop(col)` / `varPop(col)` on ClickHouse.
 
 ```python
-result = ctx.groupby("region").cumstd("score", order_col="date")
-result = ctx.groupby("region").cumvar("score", order_col="date")
+ctx["group_running_std"] = ctx.groupby("region").cumstd("score", order_col="date")
+ctx["group_running_var"] = ctx.groupby("region").cumvar("score", order_col="date")
 ```
 
 ## Source Write-Back
@@ -194,9 +193,8 @@ table in place (DuckDB/PostgreSQL) or by atomically exchanging the computed
 result (ClickHouse). The deep cache stores a source ref, not a copy.
 
 ```python
-result = ctx.groupby("region").cumsum("sales")
+ctx["group_ytd"] = ctx.groupby("region").cumsum("sales")
 # source now has: region, sales, cum_sales_sum_by_region
-# result["new_table"] is the source (ref target)
 ```
 
 Rules:

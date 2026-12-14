@@ -8,11 +8,11 @@ Source: `src/memframe/wrappers/analytix/groupby_fillna.py`
 within groups.
 
 ```python
-result = ctx.groupby("region").fillna("score", method="mean")
+ctx["score_filled"] = ctx.groupby("region").fillna("score", method="mean")
 ```
 
 ```python
-result = await ctx.groupby("region").afillna("score", method="mean")
+await ctx.aset("score_filled", await ctx.groupby("region").afillna("score", method="mean"))
 ```
 
 The filled `cleaned_<column>_<method>_filled` column is written into the source

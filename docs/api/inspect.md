@@ -346,14 +346,11 @@ explicit method behind the `ctx["column"] = value` assignment form; see
 and cache behavior.
 
 ```python
-result = ctx.insert(column="region", value=["retail", "enterprise", "retail"])
+ctx["region"] = ["retail", "enterprise", "retail"]
 ```
 
 ```python
-result = await ctx.ainsert(
-    column="region",
-    value=["retail", "enterprise", "retail"],
-)
+await ctx.aset("region", ["retail", "enterprise", "retail"])
 ```
 
 Values are positional in row (`_mf_idx`) order; a scalar is broadcast. Missing
