@@ -18,17 +18,17 @@ upload operation:
 
 ```python
 # ctx is defined in the Example Data setup
-scaled = ctx.scale(column="age")
-robust = ctx.robust_scale(column="salary", quantile_range=(25, 75))
+ctx["age_scaled"] = ctx.scale(column="age")
+ctx["salary_robust"] = ctx.robust_scale(column="salary", quantile_range=(25, 75))
 encoded = ctx.onehot(column="region", max_categories=10)
 cyclical = ctx.cyclical_encode(column="event_time", features=["month", "dow"])
 ```
 
 ```python
 # ctx is defined in the Example Data setup
-scaled = await ctx.ascale(column="age")
-robust = await ctx.arobust_scale(column="salary")
-logd = await ctx.alog_transform(column="sales", base="e", epsilon=1)
+await ctx.aset("age_scaled", await ctx.ascale(column="age"))
+await ctx.aset("salary_robust", await ctx.arobust_scale(column="salary"))
+await ctx.aset("sales_log", await ctx.alog_transform(column="sales", base="e", epsilon=1))
 encoded = await ctx.aonehot(column="region", max_categories=10)
 ```
 
@@ -96,25 +96,25 @@ Choosing a transform (like `datetime`’s `## Usage Overview`):
 
 ```python
 # Numeric: pick a scaler by data shape
-scaled = ctx.scale(column="age")                 # bell-shaped, mean 0, std 1
-robust = ctx.robust_scale(column="salary")       # heavy outliers → median/IQR, not mean/std
-maxabs = ctx.maxabs_scale(column="age")  # bounded positive values → [-1,1]
-normed = ctx.normalize(column="sales")           # single-col sign; multi-col L2 deferred
-logd = ctx.log_transform(column="sales", epsilon=1)  # right-skewed → log1p
+ctx["age_scaled"] = ctx.scale(column="age")                 # bell-shaped, mean 0, std 1
+ctx["salary_robust"] = ctx.robust_scale(column="salary")       # heavy outliers → median/IQR, not mean/std
+ctx["age_maxabs"] = ctx.maxabs_scale(column="age")  # bounded positive values → [-1,1]
+ctx["sales_normalized"] = ctx.normalize(column="sales")           # single-col sign; multi-col L2 deferred
+ctx["sales_log"] = ctx.log_transform(column="sales", epsilon=1)  # right-skewed → log1p
 
 # Binning vs quantile
-binned = ctx.bin(column="age", bins=5, strategy="uniform")  # equal-width
-qcut = ctx.qcut(column="score", bins=4)                      # equal-frequency
-qt = ctx.quantile_transform(column="score", output="uniform") # rank → [0,1]
-pt = ctx.power_transform(column="score", method="yeo-johnson") # gaussianize
+ctx["age_binned"] = ctx.bin(column="age", bins=5, strategy="uniform")  # equal-width
+ctx["score_qcut"] = ctx.qcut(column="score", bins=4)                      # equal-frequency
+ctx["score_quantile"] = ctx.quantile_transform(column="score", output="uniform") # rank → [0,1]
+ctx["score_power"] = ctx.power_transform(column="score", method="yeo-johnson") # gaussianize
 
 # Categorical: cardinality matters
 dummies = ctx.onehot(column="region", max_categories=10)  # low-cardinality → k binary cols
-labelled = ctx.label_encode(column="region")               # high-cardinality, frequency-ranked
-ordinal = ctx.ordinal_encode(column="category")              # ordered categories (A<B<C) → alphabetical
-freq = ctx.frequency_encode(column="region")               # count/n
-target = ctx.target_encode(column="region", target_column="sales")  # high-cardinality + target
-binary = ctx.binarize(column="region", value="North")     # one-vs-all
+ctx["region_label"] = ctx.label_encode(column="region")               # high-cardinality, frequency-ranked
+ctx["category_ordinal"] = ctx.ordinal_encode(column="category")              # ordered categories (A<B<C) → alphabetical
+ctx["region_freq"] = ctx.frequency_encode(column="region")               # count/n
+ctx["region_target"] = ctx.target_encode(column="region", target_column="sales")  # high-cardinality + target
+ctx["region_is_north"] = ctx.binarize(column="region", value="North")     # one-vs-all
 
 # Datetime cyclical
 cyclical = ctx.cyclical_encode(column="event_time", features=["month", "dow", "hour"])
@@ -122,9 +122,9 @@ cyclical = ctx.cyclical_encode(column="event_time", features=["month", "dow", "h
 
 ```python
 # Async equivalents
-scaled = await ctx.ascale(column="age")
-robust = await ctx.arobust_scale(column="salary", quantile_range=(10, 90))
-logd = await ctx.alog_transform(column="sales", base="10", epsilon=0)
+await ctx.aset("age_scaled", await ctx.ascale(column="age"))
+await ctx.aset("salary_robust", await ctx.arobust_scale(column="salary", quantile_range=(10, 90)))
+await ctx.aset("sales_log", await ctx.alog_transform(column="sales", base="10", epsilon=0))
 ```
 
 Most transform methods materialize a new cache table (`<table>__op_<n>`) internally. The public return is the sample DataFrame; `new_table`, `involved_cols`, `generated_cols` remain internal to cache/AI.
@@ -136,17 +136,20 @@ Most transform methods materialize a new cache table (`<table>__op_<n>`) interna
 current column.
 
 ```python
-result = ctx.map(
+ctx["sales_map"] = ctx.map(
     func="x * 100",
     columns=["sales"],
 )
 ```
 
 ```python
-result = await ctx.amap(
-    func="UPPER(x)",
-    columns=["region"],
-    na_action="ignore",
+await ctx.aset(
+    "region_map",
+    await ctx.amap(
+        func="UPPER(x)",
+        columns=["region"],
+        na_action="ignore",
+    ),
 )
 ```
 
@@ -172,13 +175,13 @@ All numeric scalers create a `DOUBLE PRECISION` column `transformed_<col>_<suffi
 Z-score standard scaling, like `sklearn.preprocessing.StandardScaler`: `z = (x - mean) / std` (`STDDEV_POP`, `AVG`).
 
 ```python
-result = ctx.scale(column="age")
-result = ctx.scale(column="salary")
+ctx["age_scaled"] = ctx.scale(column="age")
+ctx["salary_scaled"] = ctx.scale(column="salary")
 ```
 
 ```python
-result = await ctx.ascale(column="age")
-result = await ctx.ascale(column="salary")
+await ctx.aset("age_scaled", await ctx.ascale(column="age"))
+await ctx.aset("salary_scaled", await ctx.ascale(column="salary"))
 ```
 
 Parameters:
@@ -198,12 +201,12 @@ Errors: unsupported backend → `NotImplementedError` wrapped as `is_error True`
 Min-max to `[0,1]`, like `sklearn.preprocessing.MinMaxScaler`: `(x - min)/(max - min)`.
 
 ```python
-result = ctx.minmax(column="age")
-result = ctx.minmax(column="score")
+ctx["age_minmax"] = ctx.minmax(column="age")
+ctx["score_minmax"] = ctx.minmax(column="score")
 ```
 
 ```python
-result = await ctx.aminmax(column="score")
+await ctx.aset("score_minmax", await ctx.aminmax(column="score"))
 ```
 
 Parameters:
@@ -221,12 +224,12 @@ Backend: PG needs `CAST(col AS DOUBLE PRECISION)` and `CAST((max-min) AS DOUBLE 
 Robust scaling `(x - median)/IQR`, like `sklearn.preprocessing.RobServer` with `quantile_range=(25,75)` (IQR). Robust to outliers.
 
 ```python
-result = ctx.robust_scale(column="salary", quantile_range=(25, 75))
-result = ctx.robust_scale(column="sales", quantile_range=(10, 90))
+ctx["salary_robust"] = ctx.robust_scale(column="salary", quantile_range=(25, 75))
+ctx["sales_robust"] = ctx.robust_scale(column="sales", quantile_range=(10, 90))
 ```
 
 ```python
-result = await ctx.arobust_scale(column="salary", quantile_range=(25, 75))
+await ctx.aset("salary_robust", await ctx.arobust_scale(column="salary", quantile_range=(25, 75)))
 ```
 
 Parameters:
@@ -245,12 +248,12 @@ Backend: PG `PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY col)` + `PERCENTILE_CON
 MaxAbs `x / max(|x|)` → `[-1,1]`, like `sklearn.preprocessing.MaxAbsScaler` (sparse-safe).
 
 ```python
-result = ctx.maxabs_scale(column="sales")
-result = ctx.maxabs_scale(column="age")
+ctx["sales_maxabs"] = ctx.maxabs_scale(column="sales")
+ctx["age_maxabs"] = ctx.maxabs_scale(column="age")
 ```
 
 ```python
-result = await ctx.amaxabs_scale(column="sales")
+await ctx.aset("sales_maxabs", await ctx.amaxabs_scale(column="sales"))
 ```
 
 Parameters:
@@ -268,12 +271,12 @@ Backend: `MAX(ABS(CAST(col AS DOUBLE PRECISION)))` + `NULLIF`.
 Single-column sign `x / |x|` (`-1`, `0`, `1`), placeholder for `sklearn.preprocessing.Normalizer` row-wise `x/||x||`. Multi-column `L1`/`L2` across a feature matrix is deferred.
 
 ```python
-result = ctx.normalize(column="sales", norm="l2")
-result = ctx.normalize(column="sales", norm="l1")
+ctx["sales_normalized_l2"] = ctx.normalize(column="sales", norm="l2")
+ctx["sales_normalized_l1"] = ctx.normalize(column="sales", norm="l1")
 ```
 
 ```python
-result = await ctx.anormalize(column="sales", norm="l2")
+await ctx.aset("sales_normalized_l2", await ctx.anormalize(column="sales", norm="l2"))
 ```
 
 Parameters:
@@ -292,12 +295,12 @@ Generated `transformed_<column>_normalized` (`-1`/`0`/`1`, `NULL` preserved). Fu
 Binning (`pd.cut` / `sklearn.preprocessing.KBinsDiscretizer` `strategy="uniform"`/`"quantile"`):
 
 ```python
-result = ctx.bin(column="age", bins=5, strategy="uniform")
-result = ctx.bin(column="score", bins=4, strategy="quantile")
+ctx["age_binned"] = ctx.bin(column="age", bins=5, strategy="uniform")
+ctx["score_binned"] = ctx.bin(column="score", bins=4, strategy="quantile")
 ```
 
 ```python
-result = await ctx.abin(column="age", bins=3, strategy="quantile")
+await ctx.aset("age_binned", await ctx.abin(column="age", bins=3, strategy="quantile"))
 ```
 
 Parameters:
@@ -319,14 +322,14 @@ Errors: unknown `strategy` → `is_error True` `"Unknown binning strategy: ..."`
 Aliases:
 
 ```python
-result = ctx.cut(column="age", bins=3)          # → bin uniform
-result = ctx.qcut(column="age", bins=4)         # → bin quantile
+ctx["age_cut"] = ctx.cut(column="age", bins=3)          # → bin uniform
+ctx["age_qcut"] = ctx.qcut(column="age", bins=4)         # → bin quantile
 result = ctx.get_dummies(column="region")         # → onehot
 ```
 
 ```python
-result = await ctx.acut(column="age", bins=3)
-result = await ctx.aqcut(column="age", bins=4)
+await ctx.aset("age_cut", await ctx.acut(column="age", bins=3))
+await ctx.aset("age_qcut", await ctx.aqcut(column="age", bins=4))
 result = await ctx.aget_dummies(column="region", max_categories=5)
 ```
 
@@ -340,11 +343,11 @@ Polynomial expansion `pow2`…`pow{degree}`, like `sklearn.preprocessing.Polynom
 
 ```python
 result = ctx.poly(column="age", degree=3)  # → transformed_age_pow2, pow3
-result = ctx.poly(column="x", degree=2)
+ctx["x_pow2"] = ctx.poly(column="x", degree=2)
 ```
 
 ```python
-result = await ctx.apoly(column="age", degree=2)
+await ctx.aset("age_pow2", await ctx.apoly(column="age", degree=2))
 ```
 
 Parameters:
@@ -361,12 +364,12 @@ Generated `transformed_<column>_pow{d}` for `d=2..degree` (`DOUBLE PRECISION`, `
 Product interaction `col1 * col2`:
 
 ```python
-result = ctx.interact(column1="age", column2="salary")
-result = ctx.interact(column1="sales", column2="age")
+ctx["age_salary_interaction"] = ctx.interact(column1="age", column2="salary")
+ctx["sales_age_interaction"] = ctx.interact(column1="sales", column2="age")
 ```
 
 ```python
-result = await ctx.ainteract(column1="age", column2="salary")
+await ctx.aset("age_salary_interaction", await ctx.ainteract(column1="age", column2="salary"))
 ```
 
 Parameters:
@@ -383,13 +386,13 @@ Generated `transformed_<col1>_<col2>_interaction` (`DOUBLE PRECISION`, `NULL` if
 Log with `epsilon` guard, like `sklearn.preprocessing.FunctionTransformer(np.log1p)` / `PowerTransformer` log branch:
 
 ```python
-result = ctx.log_transform(column="sales", base="e", epsilon=1)   # ln(x+1)
-result = ctx.log_transform(column="sales", base="10", epsilon=0)  # log10(x)
-result = ctx.log_transform(column="count", base="e", epsilon=0.5)
+ctx["sales_log"] = ctx.log_transform(column="sales", base="e", epsilon=1)   # ln(x+1)
+ctx["sales_log10"] = ctx.log_transform(column="sales", base="10", epsilon=0)  # log10(x)
+ctx["count_log"] = ctx.log_transform(column="count", base="e", epsilon=0.5)
 ```
 
 ```python
-result = await ctx.alog_transform(column="sales", base="e", epsilon=0)
+await ctx.aset("sales_log", await ctx.alog_transform(column="sales", base="e", epsilon=0))
 ```
 
 Parameters:
@@ -411,12 +414,12 @@ Backend: PG/DuckDB `LN(CAST(col AS DOUBLE)+eps)` vs `LOG(...)`, CH `log(col+eps)
 Rank to uniform `[0,1]`, like `sklearn.preprocessing.QuantileTransformer(output_distribution="uniform")` (Gaussian `normal` via `erfinv` deferred, currently same rank):
 
 ```python
-result = ctx.quantile_transform(column="sales", output="uniform")
-result = ctx.quantile_transform(column="score", output="normal")  # currently uniform
+ctx["sales_quantile"] = ctx.quantile_transform(column="sales", output="uniform")
+ctx["score_quantile_normal"] = ctx.quantile_transform(column="score", output="normal")  # currently uniform
 ```
 
 ```python
-result = await ctx.aquantile_transform(column="sales", output="uniform")
+await ctx.aset("sales_quantile", await ctx.aquantile_transform(column="sales", output="uniform"))
 ```
 
 Parameters:
@@ -433,12 +436,12 @@ Formula `(rank - 1)/(n - 1)` (`ROW_NUMBER() OVER (ORDER BY col)-1`, CH `rank() O
 Power `sign*pow(|x|,0.5)` (`yeo-johnson` λ=0.5) / Box-Cox `(pow(x,0.5)-1)/0.5` for `x>0` else `NULL`, simplified `sklearn.preprocessing.PowerTransformer` (MLE for `λ` deferred):
 
 ```python
-result = ctx.power_transform(column="sales", method="yeo-johnson")
-result = ctx.power_transform(column="sales", method="box-cox")  # requires x>0
+ctx["sales_power"] = ctx.power_transform(column="sales", method="yeo-johnson")
+ctx["sales_boxcox"] = ctx.power_transform(column="sales", method="box-cox")  # requires x>0
 ```
 
 ```python
-result = await ctx.apower_transform(column="sales", method="yeo-johnson")
+await ctx.aset("sales_power", await ctx.apower_transform(column="sales", method="yeo-johnson"))
 ```
 
 Parameters:
@@ -481,12 +484,12 @@ Generated `transformed_<column>_<sanitized_value>` (`INTEGER` `0/1`, `sanitized`
 Frequency-ranked `0..n-1`, like `sklearn.preprocessing.LabelEncoder` ordered by `COUNT(*) DESC` (not alphabetical):
 
 ```python
-result = ctx.label_encode(column="region")
-result = ctx.label_encode(column="category")
+ctx["region_label"] = ctx.label_encode(column="region")
+ctx["category_label"] = ctx.label_encode(column="category")
 ```
 
 ```python
-result = await ctx.alabel_encode(column="region")
+await ctx.aset("region_label", await ctx.alabel_encode(column="region"))
 ```
 
 Parameters:
@@ -502,12 +505,12 @@ Generated `transformed_<column>_label` (`INTEGER`, `ROW_NUMBER() OVER (ORDER BY 
 Alphabetical `0..n-1`, like `sklearn.preprocessing.OrdinalEncoder`:
 
 ```python
-result = ctx.ordinal_encode(column="category")  # S<M<L → 0,1,2 if sorted
-result = ctx.ordinal_encode(column="region")
+ctx["category_ordinal"] = ctx.ordinal_encode(column="category")  # S<M<L → 0,1,2 if sorted
+ctx["region_ordinal"] = ctx.ordinal_encode(column="region")
 ```
 
 ```python
-result = await ctx.aordinal_encode(column="region")
+await ctx.aset("region_ordinal", await ctx.aordinal_encode(column="region"))
 ```
 
 Parameters:
@@ -523,11 +526,11 @@ Generated `transformed_<column>_ordinal` (`ROW_NUMBER() OVER (ORDER BY col)-1`).
 `COUNT(*)/n` per category, like `category_encoders.CountEncoder(normalize=True)`:
 
 ```python
-result = ctx.frequency_encode(column="region")
+ctx["region_freq"] = ctx.frequency_encode(column="region")
 ```
 
 ```python
-result = await ctx.afrequency_encode(column="region")
+await ctx.aset("region_freq", await ctx.afrequency_encode(column="region"))
 ```
 
 Parameters:
@@ -543,8 +546,8 @@ Generated `transformed_<column>_freq` (`DOUBLE PRECISION`, `CAST(COUNT(*) AS Flo
 Smoothed target mean `(cat_mean*cnt + global_mean*10)/(cnt+10)`, like `sklearn.preprocessing.TargetEncoder` / `category_encoders.TargetEncoder(smoothing=10)`:
 
 ```python
-result = ctx.target_encode(column="region", target_column="sales")
-result = ctx.target_encode(column="category", target_column="sales")
+ctx["region_target"] = ctx.target_encode(column="region", target_column="sales")
+ctx["category_target"] = ctx.target_encode(column="category", target_column="sales")
 ```
 
 Parameters:
@@ -561,14 +564,14 @@ Generated `transformed_<column>_target` (`DOUBLE PRECISION`, `NULL` if `col IS N
 `0/1` via `value` or `condition`, like `sklearn.preprocessing.Binarizer(threshold)`:
 
 ```python
-result = ctx.binarize(column="region", value="North")   # region='North' →1
-result = ctx.binarize(column="age", condition="> 30")  # age>30 →1
-result = ctx.binarize(column="score")                   # NOT NULL →1
+ctx["region_is_north"] = ctx.binarize(column="region", value="North")   # region='North' →1
+ctx["age_over_30"] = ctx.binarize(column="age", condition="> 30")  # age>30 →1
+ctx["score_present"] = ctx.binarize(column="score")                   # NOT NULL →1
 ```
 
 ```python
-result = await ctx.abinarize(column="region", value="North")
-result = await ctx.abinarize(column="age", condition="> 30")
+await ctx.aset("region_is_north", await ctx.abinarize(column="region", value="North"))
+await ctx.aset("age_over_30", await ctx.abinarize(column="age", condition="> 30"))
 ```
 
 Parameters:

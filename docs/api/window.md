@@ -20,18 +20,18 @@ upload operation. There are two equivalent entry points:
 ```python
 # ctx is defined in the Example Data setup
 
-rolling = ctx.rolling(column="sales", window=7, func="mean", order_by="date")
-expanding = ctx.expanding(column="sales", func="sum", order_by="date")
-smoothed = ctx.ewm(column="sales", span=3, func="mean", order_by="date")
-fluent = ctx.on("sales").rolling(7).mean(order_by="date")
+ctx["sales_rolling_mean"] = ctx.rolling(column="sales", window=7, func="mean", order_by="date")
+ctx["sales_expanding_sum"] = ctx.expanding(column="sales", func="sum", order_by="date")
+ctx["sales_ewm_mean"] = ctx.ewm(column="sales", span=3, func="mean", order_by="date")
+ctx["sales_rolling_mean_fluent"] = ctx.on("sales").rolling(7).mean(order_by="date")
 ```
 
 ```python
 # ctx is defined in the Example Data setup
 
-rolling = await ctx.arolling(column="sales", window=7, func="mean", order_by="date")
-expanding = await ctx.aexpanding(column="sales", func="sum", order_by="date")
-smoothed = await ctx.aewm(column="sales", span=3, func="mean", order_by="date")
+await ctx.aset("sales_rolling_mean", await ctx.arolling(column="sales", window=7, func="mean", order_by="date"))
+await ctx.aset("sales_expanding_sum", await ctx.aexpanding(column="sales", func="sum", order_by="date"))
+await ctx.aset("sales_ewm_mean", await ctx.aewm(column="sales", span=3, func="mean", order_by="date"))
 ```
 
 Each single-stat window call generates one column, so it can be named with
@@ -139,27 +139,27 @@ Exponentially-weighted operations are numeric-only and support four functions.
 ```python
 # ctx is defined in the Example Data setup
 
-sample = ctx.rolling(column="sales", window=7, func="mean", order_by="date")
+ctx["sales_rolling_mean"] = ctx.rolling(column="sales", window=7, func="mean", order_by="date")
 sample = ctx.rolling(column="sales", window=7, func=["sum", "mean"], order_by="date")
-sample = ctx.expanding(column="sales", func="sum", order_by="date", min_periods=3)
-sample = ctx.ewm(column="sales", span=3, func="mean", order_by="date")
-sample = ctx.on("sales").rolling(7).mean(order_by="date")
+ctx["sales_expanding_sum"] = ctx.expanding(column="sales", func="sum", order_by="date", min_periods=3)
+ctx["sales_ewm_mean"] = ctx.ewm(column="sales", span=3, func="mean", order_by="date")
+ctx["sales_rolling_mean_fluent"] = ctx.on("sales").rolling(7).mean(order_by="date")
 ```
 
 ```python
 # ctx is defined in the Example Data setup
 
-sample = await ctx.arolling(column="sales", window=7, func="mean", order_by="date")
-sample = await ctx.aexpanding(column="sales", func="sum", order_by="date", min_periods=3)
-sample = await ctx.aewm(column="sales", span=3, func="mean", order_by="date")
+await ctx.aset("sales_rolling_mean", await ctx.arolling(column="sales", window=7, func="mean", order_by="date"))
+await ctx.aset("sales_expanding_sum", await ctx.aexpanding(column="sales", func="sum", order_by="date", min_periods=3))
+await ctx.aset("sales_ewm_mean", await ctx.aewm(column="sales", span=3, func="mean", order_by="date"))
 ```
 
 `order_by` is optional — omit it to use the natural `_mf_idx` upload order:
 
 ```python
-sample = ctx.rolling(column="sales", window=7, func="mean")
-sample = ctx.expanding(column="sales", func="sum", min_periods=3)
-sample = ctx.ewm(column="sales", span=3, func="mean")
+ctx["sales_rolling_mean_natural"] = ctx.rolling(column="sales", window=7, func="mean")
+ctx["sales_expanding_sum_natural"] = ctx.expanding(column="sales", func="sum", min_periods=3)
+ctx["sales_ewm_mean_natural"] = ctx.ewm(column="sales", span=3, func="mean")
 ```
 
 ## Common Parameters
@@ -185,8 +185,8 @@ offset-alias, `center`/`closed`, and grouped-rolling matrix.
 `order_by` accepts a single column or a list:
 
 ```python
-result = ctx.rolling(column="sales", window=7, func="mean", order_by="date")
-result = ctx.rolling(
+ctx["sales_rolling_mean_w7"] = ctx.rolling(column="sales", window=7, func="mean", order_by="date")
+ctx["sales_rolling_mean_grouped"] = ctx.rolling(
     column="sales", window=7, func="mean", order_by=["region", "date"]
 )
 ```
@@ -341,8 +341,8 @@ the current row through the current row. `min_periods` defaults to `window`, so 
 `min_periods=1` to aggregate whatever is available instead:
 
 ```python
-rows = ctx.rolling(column="sales", window=3, func="mean", order_by="date")
-partial = ctx.rolling(
+ctx["sales_rolling_mean"] = ctx.rolling(column="sales", window=3, func="mean", order_by="date")
+ctx["sales_rolling_mean_partial"] = ctx.rolling(
     column="sales", window=3, func="mean", order_by="date", min_periods=1,
 )
 ```
@@ -382,10 +382,10 @@ Total of the values in the window (nulls ignored). Result column
 
 ```python
 # ordered by a column
-result = ctx.rolling(column="sales", window=3, func="sum", order_by="date")
+ctx["sales_rolling_sum"] = ctx.rolling(column="sales", window=3, func="sum", order_by="date")
 
 # no order_by — natural `_mf_idx` order
-result = ctx.rolling(column="sales", window=3, func="sum")
+ctx["sales_rolling_sum_natural"] = ctx.rolling(column="sales", window=3, func="sum")
 ```
 
 Both forms → `[NULL, NULL, 60, 90, 120]`.
@@ -395,8 +395,8 @@ Both forms → `[NULL, NULL, 60, 90, 120]`.
 Average of the values in the window. Result column `sales_rolling_mean_w3`.
 
 ```python
-result = ctx.rolling(column="sales", window=3, func="mean", order_by="date")
-result = ctx.rolling(column="sales", window=3, func="mean")
+ctx["sales_rolling_mean"] = ctx.rolling(column="sales", window=3, func="mean", order_by="date")
+ctx["sales_rolling_mean_natural"] = ctx.rolling(column="sales", window=3, func="mean")
 ```
 
 Both forms → `[NULL, NULL, 20, 30, 40]`.
@@ -406,8 +406,8 @@ Both forms → `[NULL, NULL, 20, 30, 40]`.
 Smallest value in the window. Result column `sales_rolling_min_w3`.
 
 ```python
-result = ctx.rolling(column="sales", window=3, func="min", order_by="date")
-result = ctx.rolling(column="sales", window=3, func="min")
+ctx["sales_rolling_min"] = ctx.rolling(column="sales", window=3, func="min", order_by="date")
+ctx["sales_rolling_min_natural"] = ctx.rolling(column="sales", window=3, func="min")
 ```
 
 Both forms → `[NULL, NULL, 10, 20, 30]`.
@@ -417,8 +417,8 @@ Both forms → `[NULL, NULL, 10, 20, 30]`.
 Largest value in the window. Result column `sales_rolling_max_w3`.
 
 ```python
-result = ctx.rolling(column="sales", window=3, func="max", order_by="date")
-result = ctx.rolling(column="sales", window=3, func="max")
+ctx["sales_rolling_max"] = ctx.rolling(column="sales", window=3, func="max", order_by="date")
+ctx["sales_rolling_max_natural"] = ctx.rolling(column="sales", window=3, func="max")
 ```
 
 Both forms → `[NULL, NULL, 30, 40, 50]`.
@@ -429,8 +429,8 @@ Number of non-null values in the window. Result column
 `sales_rolling_count_w3`.
 
 ```python
-result = ctx.rolling(column="sales", window=3, func="count", order_by="date")
-result = ctx.rolling(column="sales", window=3, func="count")
+ctx["sales_rolling_count"] = ctx.rolling(column="sales", window=3, func="count", order_by="date")
+ctx["sales_rolling_count_natural"] = ctx.rolling(column="sales", window=3, func="count")
 ```
 
 Both forms → `[NULL, NULL, 3, 3, 3]`.
@@ -442,8 +442,8 @@ population figure, or any other integer for the unbiased form. Result column
 `sales_rolling_std_w3`.
 
 ```python
-result = ctx.rolling(column="sales", window=3, func="std", order_by="date")
-result = ctx.rolling(column="sales", window=3, func="std")
+ctx["sales_rolling_std"] = ctx.rolling(column="sales", window=3, func="std", order_by="date")
+ctx["sales_rolling_std_natural"] = ctx.rolling(column="sales", window=3, func="std")
 ```
 
 Both forms → `[NULL, NULL, 10, 10, 10]`.
@@ -454,8 +454,8 @@ Both forms → `[NULL, NULL, 10, 10, 10]`.
 `NULL`. `ddof` is configurable per call. Result column `sales_rolling_var_w3`.
 
 ```python
-result = ctx.rolling(column="sales", window=3, func="var", order_by="date")
-result = ctx.rolling(column="sales", window=3, func="var")
+ctx["sales_rolling_var"] = ctx.rolling(column="sales", window=3, func="var", order_by="date")
+ctx["sales_rolling_var_natural"] = ctx.rolling(column="sales", window=3, func="var")
 ```
 
 Both forms → `[NULL, NULL, 100, 100, 100]`.
@@ -490,8 +490,8 @@ ctx.rolling(
 ```
 
 ```python
-result = ctx.rolling(column="sales", window=3, func="quantile", q=0.5, order_by="date")
-result = ctx.rolling(column="sales", window=3, func="quantile", q=0.5)
+ctx["sales_rolling_quantile"] = ctx.rolling(column="sales", window=3, func="quantile", q=0.5, order_by="date")
+ctx["sales_rolling_quantile_natural"] = ctx.rolling(column="sales", window=3, func="quantile", q=0.5)
 ```
 
 Both forms → `[NULL, NULL, 20, 30, 40]`.
@@ -502,8 +502,8 @@ Median of the window (quantile `0.5`, linear interpolation). Result column
 `sales_rolling_median_w3`.
 
 ```python
-result = ctx.rolling(column="sales", window=3, func="median", order_by="date")
-result = ctx.rolling(column="sales", window=3, func="median")
+ctx["sales_rolling_median"] = ctx.rolling(column="sales", window=3, func="median", order_by="date")
+ctx["sales_rolling_median_natural"] = ctx.rolling(column="sales", window=3, func="median")
 ```
 
 Both forms → `[NULL, NULL, 20, 30, 40]`.
@@ -515,8 +515,8 @@ divided by `sqrt(count - ddof)` (`ddof=1` by default). Result column
 `sales_rolling_sem_w3`.
 
 ```python
-result = ctx.rolling(column="sales", window=3, func="sem", order_by="date")
-result = ctx.rolling(column="sales", window=3, func="sem")
+ctx["sales_rolling_sem"] = ctx.rolling(column="sales", window=3, func="sem", order_by="date")
+ctx["sales_rolling_sem_natural"] = ctx.rolling(column="sales", window=3, func="sem")
 ```
 
 Both forms → `[NULL, NULL, 7.071, 7.071, 7.071]`.
@@ -529,8 +529,8 @@ Rank of the current row inside the window. `method` is `average` (default),
 Result column `sales_rolling_rank_w3`.
 
 ```python
-result = ctx.rolling(column="sales", window=3, func="rank", order_by="date")
-result = ctx.rolling(column="sales", window=3, func="rank")
+ctx["sales_rolling_rank"] = ctx.rolling(column="sales", window=3, func="rank", order_by="date")
+ctx["sales_rolling_rank_natural"] = ctx.rolling(column="sales", window=3, func="rank")
 ```
 
 Both forms → `[NULL, NULL, 3, 3, 3]`.
@@ -541,8 +541,8 @@ Number of distinct values in the window. Result column
 `sales_rolling_nunique_w3`.
 
 ```python
-result = ctx.rolling(column="sales", window=3, func="nunique", order_by="date")
-result = ctx.rolling(column="sales", window=3, func="nunique")
+ctx["sales_rolling_nunique"] = ctx.rolling(column="sales", window=3, func="nunique", order_by="date")
+ctx["sales_rolling_nunique_natural"] = ctx.rolling(column="sales", window=3, func="nunique")
 ```
 
 Both forms → `[NULL, NULL, 3, 3, 3]`.
@@ -556,8 +556,8 @@ where every value is identical returns `0` for `skew` and `-3` for `kurt`.
 Result columns `sales_rolling_skew_w3` / `sales_rolling_kurt_w3`.
 
 ```python
-result = ctx.rolling(column="sales", window=3, func="skew", order_by="date")
-result = ctx.on("sales").rolling(3).kurt(order_by="date")
+ctx["sales_rolling_skew"] = ctx.rolling(column="sales", window=3, func="skew", order_by="date")
+ctx["sales_rolling_kurt"] = ctx.on("sales").rolling(3).kurt(order_by="date")
 ```
 
 They are stateless closed forms, so they also work with `center`, `closed`,
@@ -569,8 +569,8 @@ First value in the window (the value `w - 1` rows back, or the first row of the
 table). Result column `sales_rolling_first_w3`.
 
 ```python
-result = ctx.rolling(column="sales", window=3, func="first", order_by="date")
-result = ctx.rolling(column="sales", window=3, func="first")
+ctx["sales_rolling_first"] = ctx.rolling(column="sales", window=3, func="first", order_by="date")
+ctx["sales_rolling_first_natural"] = ctx.rolling(column="sales", window=3, func="first")
 ```
 
 Both forms → `[NULL, NULL, 10, 20, 30]`.
@@ -581,8 +581,8 @@ Last value in the window — always the current row. Result column
 `sales_rolling_last_w3`.
 
 ```python
-result = ctx.rolling(column="sales", window=3, func="last", order_by="date")
-result = ctx.rolling(column="sales", window=3, func="last")
+ctx["sales_rolling_last"] = ctx.rolling(column="sales", window=3, func="last", order_by="date")
+ctx["sales_rolling_last_natural"] = ctx.rolling(column="sales", window=3, func="last")
 ```
 
 Both forms → `[NULL, NULL, 30, 40, 50]`.
@@ -612,15 +612,15 @@ epoch seconds, aggregate, then convert back. On a date frame
 `date = [Jan 1, Jan 2, Jan 3, Jan 4, Jan 5]`, `window = 3`:
 
 ```python
-result = ctx.rolling(column="date", window=3, func="median", order_by="date")
-result = ctx.rolling(column="date", window=3, func="median")
+ctx["date_rolling_median"] = ctx.rolling(column="date", window=3, func="median", order_by="date")
+ctx["date_rolling_median_natural"] = ctx.rolling(column="date", window=3, func="median")
 ```
 
 Both forms → `[NULL, NULL, Jan 2, Jan 3, Jan 4]`.
 
 ```python
-result = ctx.rolling(column="date", window=3, func="min", order_by="date")
-result = ctx.rolling(column="date", window=3, func="min")
+ctx["date_rolling_min"] = ctx.rolling(column="date", window=3, func="min", order_by="date")
+ctx["date_rolling_min_natural"] = ctx.rolling(column="date", window=3, func="min")
 ```
 
 Both forms → `[NULL, NULL, Jan 1, Jan 2, Jan 3]`.
@@ -648,8 +648,8 @@ no `window`; `min_periods` (default `1`) gates the early rows. All examples use
 Running total. Result column `sales_expanding_sum`.
 
 ```python
-result = ctx.expanding(column="sales", func="sum", order_by="date")
-result = ctx.expanding(column="sales", func="sum")
+ctx["sales_expanding_sum"] = ctx.expanding(column="sales", func="sum", order_by="date")
+ctx["sales_expanding_sum_natural"] = ctx.expanding(column="sales", func="sum")
 ```
 
 Both forms → `[10, 30, 60, 100, 150]`.
@@ -659,8 +659,8 @@ Both forms → `[10, 30, 60, 100, 150]`.
 Running average. Result column `sales_expanding_mean`.
 
 ```python
-result = ctx.expanding(column="sales", func="mean", order_by="date")
-result = ctx.expanding(column="sales", func="mean")
+ctx["sales_expanding_mean"] = ctx.expanding(column="sales", func="mean", order_by="date")
+ctx["sales_expanding_mean_natural"] = ctx.expanding(column="sales", func="mean")
 ```
 
 Both forms → `[10, 15, 20, 25, 30]`.
@@ -668,10 +668,10 @@ Both forms → `[10, 15, 20, 25, 30]`.
 `min_periods` suppresses output until enough non-null values have been seen:
 
 ```python
-result = ctx.expanding(
+ctx["sales_expanding_mean_min3"] = ctx.expanding(
     column="sales", func="mean", order_by="date", min_periods=3
 )
-result = ctx.expanding(column="sales", func="mean", min_periods=3)
+ctx["sales_expanding_mean_natural"] = ctx.expanding(column="sales", func="mean", min_periods=3)
 ```
 
 Both forms → `[NULL, NULL, 20, 25, 30]`.
@@ -681,8 +681,8 @@ Both forms → `[NULL, NULL, 20, 25, 30]`.
 Running minimum. Result column `sales_expanding_min`.
 
 ```python
-result = ctx.expanding(column="sales", func="min", order_by="date")
-result = ctx.expanding(column="sales", func="min")
+ctx["sales_expanding_min"] = ctx.expanding(column="sales", func="min", order_by="date")
+ctx["sales_expanding_min_natural"] = ctx.expanding(column="sales", func="min")
 ```
 
 Both forms → `[10, 10, 10, 10, 10]`.
@@ -692,8 +692,8 @@ Both forms → `[10, 10, 10, 10, 10]`.
 Running maximum. Result column `sales_expanding_max`.
 
 ```python
-result = ctx.expanding(column="sales", func="max", order_by="date")
-result = ctx.expanding(column="sales", func="max")
+ctx["sales_expanding_max"] = ctx.expanding(column="sales", func="max", order_by="date")
+ctx["sales_expanding_max_natural"] = ctx.expanding(column="sales", func="max")
 ```
 
 Both forms → `[10, 20, 30, 40, 50]`.
@@ -703,8 +703,8 @@ Both forms → `[10, 20, 30, 40, 50]`.
 Running non-null count. Result column `sales_expanding_count`.
 
 ```python
-result = ctx.expanding(column="sales", func="count", order_by="date")
-result = ctx.expanding(column="sales", func="count")
+ctx["sales_expanding_count"] = ctx.expanding(column="sales", func="count", order_by="date")
+ctx["sales_expanding_count_natural"] = ctx.expanding(column="sales", func="count")
 ```
 
 Both forms → `[1, 2, 3, 4, 5]`.
@@ -715,8 +715,8 @@ Running **sample** standard deviation. The first row is `NULL`. Result column
 `sales_expanding_std`.
 
 ```python
-result = ctx.expanding(column="sales", func="std", order_by="date")
-result = ctx.expanding(column="sales", func="std")
+ctx["sales_expanding_std"] = ctx.expanding(column="sales", func="std", order_by="date")
+ctx["sales_expanding_std_natural"] = ctx.expanding(column="sales", func="std")
 ```
 
 Both forms → `[NULL, 7.071, 10, 12.91, 15.811]`.
@@ -727,8 +727,8 @@ Running **sample** variance. The first row is `NULL`. Result column
 `sales_expanding_var`.
 
 ```python
-result = ctx.expanding(column="sales", func="var", order_by="date")
-result = ctx.expanding(column="sales", func="var")
+ctx["sales_expanding_var"] = ctx.expanding(column="sales", func="var", order_by="date")
+ctx["sales_expanding_var_natural"] = ctx.expanding(column="sales", func="var")
 ```
 
 Both forms → `[NULL, 50, 100, 166.667, 250]`.
@@ -741,8 +741,8 @@ Running interpolated quantile `q` (default `0.5`). Result column
 Parameters: `column`, `q` (default `0.5`), `min_periods`, `order_by`.
 
 ```python
-result = ctx.expanding(column="sales", func="quantile", q=0.5, order_by="date")
-result = ctx.expanding(column="sales", func="quantile", q=0.5)
+ctx["sales_expanding_quantile"] = ctx.expanding(column="sales", func="quantile", q=0.5, order_by="date")
+ctx["sales_expanding_quantile_natural"] = ctx.expanding(column="sales", func="quantile", q=0.5)
 ```
 
 Both forms → `[10, 15, 20, 25, 30]`; with `min_periods=3` →
@@ -753,8 +753,8 @@ Both forms → `[10, 15, 20, 25, 30]`; with `min_periods=3` →
 Running median. Result column `sales_expanding_median`.
 
 ```python
-result = ctx.expanding(column="sales", func="median", order_by="date")
-result = ctx.expanding(column="sales", func="median")
+ctx["sales_expanding_median"] = ctx.expanding(column="sales", func="median", order_by="date")
+ctx["sales_expanding_median_natural"] = ctx.expanding(column="sales", func="median")
 ```
 
 Both forms → `[10, 15, 20, 25, 30]`.
@@ -765,8 +765,8 @@ Running standard error of the mean, matching pandas: sample standard deviation
 over `sqrt(count - ddof)`. Result column `sales_expanding_sem`.
 
 ```python
-result = ctx.expanding(column="sales", func="sem", order_by="date")
-result = ctx.expanding(column="sales", func="sem")
+ctx["sales_expanding_sem"] = ctx.expanding(column="sales", func="sem", order_by="date")
+ctx["sales_expanding_sem_natural"] = ctx.expanding(column="sales", func="sem")
 ```
 
 Both forms → `[NULL, 7.071, 7.071, 7.454, 7.905]`.
@@ -777,8 +777,8 @@ Running rank of the current row. `method`, `ascending`, and `pct` work as in
 the rolling case. Result column `sales_expanding_rank`.
 
 ```python
-result = ctx.expanding(column="sales", func="rank", order_by="date")
-result = ctx.expanding(column="sales", func="rank")
+ctx["sales_expanding_rank"] = ctx.expanding(column="sales", func="rank", order_by="date")
+ctx["sales_expanding_rank_natural"] = ctx.expanding(column="sales", func="rank")
 ```
 
 Both forms → `[1, 2, 3, 4, 5]`.
@@ -788,8 +788,8 @@ Both forms → `[1, 2, 3, 4, 5]`.
 Running distinct count. Result column `sales_expanding_nunique`.
 
 ```python
-result = ctx.expanding(column="sales", func="nunique", order_by="date")
-result = ctx.expanding(column="sales", func="nunique")
+ctx["sales_expanding_nunique"] = ctx.expanding(column="sales", func="nunique", order_by="date")
+ctx["sales_expanding_nunique_natural"] = ctx.expanding(column="sales", func="nunique")
 ```
 
 Both forms → `[1, 2, 3, 4, 5]`.
@@ -801,8 +801,8 @@ enough observations exist (3 for `skew`, 4 for `kurt`); identical values give
 `0` / `-3`. Result columns `sales_expanding_skew` / `sales_expanding_kurt`.
 
 ```python
-result = ctx.expanding(column="sales", func="skew", order_by="date")
-result = ctx.on("sales").expanding().kurt(order_by="date")
+ctx["sales_expanding_skew"] = ctx.expanding(column="sales", func="skew", order_by="date")
+ctx["sales_expanding_kurt"] = ctx.on("sales").expanding().kurt(order_by="date")
 ```
 
 ### `first`
@@ -811,8 +811,8 @@ First value seen so far (the first row of the table). Result column
 `sales_expanding_first`.
 
 ```python
-result = ctx.expanding(column="sales", func="first", order_by="date")
-result = ctx.expanding(column="sales", func="first")
+ctx["sales_expanding_first"] = ctx.expanding(column="sales", func="first", order_by="date")
+ctx["sales_expanding_first_natural"] = ctx.expanding(column="sales", func="first")
 ```
 
 Both forms → `[10, 10, 10, 10, 10]`.
@@ -823,8 +823,8 @@ Last value seen so far — the current row. Result column
 `sales_expanding_last`.
 
 ```python
-result = ctx.expanding(column="sales", func="last", order_by="date")
-result = ctx.expanding(column="sales", func="last")
+ctx["sales_expanding_last"] = ctx.expanding(column="sales", func="last", order_by="date")
+ctx["sales_expanding_last_natural"] = ctx.expanding(column="sales", func="last")
 ```
 
 Both forms → `[10, 20, 30, 40, 50]`.
@@ -835,8 +835,8 @@ Both forms → `[10, 20, 30, 40, 50]`.
 `date = [Jan 1, Jan 2, Jan 3, Jan 4, Jan 5]`:
 
 ```python
-result = ctx.expanding(column="date", func="mean", order_by="date", min_periods=2)
-result = ctx.expanding(column="date", func="mean", min_periods=2)
+ctx["date_expanding_mean"] = ctx.expanding(column="date", func="mean", order_by="date", min_periods=2)
+ctx["date_expanding_mean_natural"] = ctx.expanding(column="date", func="mean", min_periods=2)
 ```
 
 Both forms → `[NULL, Jan 1 12:00, Jan 2, Jan 2 12:00, Jan 3]`.
@@ -876,16 +876,16 @@ Examples use `sales = [10, 20, 30, 40, 50]`.
 Exponentially-weighted mean.
 
 ```python
-result = ctx.ewm(column="sales", span=3, func="mean", order_by="date")
-result = ctx.ewm(column="sales", span=3, func="mean")
+ctx["sales_ewm_mean"] = ctx.ewm(column="sales", span=3, func="mean", order_by="date")
+ctx["sales_ewm_mean_natural"] = ctx.ewm(column="sales", span=3, func="mean")
 ```
 
 Both forms → `[10, 16.667, 24.286, 32.667, 41.613]`.
 
 ```python
 # halflife + recursive form
-result = ctx.ewm(column="sales", halflife=2, func="mean", order_by="date", adjust=False)
-result = ctx.ewm(column="sales", halflife=2, func="mean", adjust=False)
+ctx["sales_ewm_mean_halflife"] = ctx.ewm(column="sales", halflife=2, func="mean", order_by="date", adjust=False)
+ctx["sales_ewm_mean_halflife_natural"] = ctx.ewm(column="sales", halflife=2, func="mean", adjust=False)
 ```
 
 Both forms → `[10, 12.929, 17.929, 24.393, 31.893]`.
@@ -895,8 +895,8 @@ Both forms → `[10, 12.929, 17.929, 24.393, 31.893]`.
 Exponentially-weighted sum. Result column `sales_ewm_sum`.
 
 ```python
-result = ctx.ewm(column="sales", span=3, func="sum", order_by="date")
-result = ctx.ewm(column="sales", span=3, func="sum")
+ctx["sales_ewm_sum"] = ctx.ewm(column="sales", span=3, func="sum", order_by="date")
+ctx["sales_ewm_sum_natural"] = ctx.ewm(column="sales", span=3, func="sum")
 ```
 
 Both forms → `[10, 25, 42.5, 61.25, 80.625]`.
@@ -906,8 +906,8 @@ Both forms → `[10, 25, 42.5, 61.25, 80.625]`.
 Exponentially-weighted standard deviation. Result column `sales_ewm_std`.
 
 ```python
-result = ctx.ewm(column="sales", span=3, func="std", order_by="date")
-result = ctx.ewm(column="sales", span=3, func="std")
+ctx["sales_ewm_std"] = ctx.ewm(column="sales", span=3, func="std", order_by="date")
+ctx["sales_ewm_std_natural"] = ctx.ewm(column="sales", span=3, func="std")
 ```
 
 Both forms → `[NULL, 7.071, 9.636, 11.772, 13.452]`.
@@ -917,8 +917,8 @@ Both forms → `[NULL, 7.071, 9.636, 11.772, 13.452]`.
 Exponentially-weighted variance. Result column `sales_ewm_var`.
 
 ```python
-result = ctx.ewm(column="sales", span=3, func="var", order_by="date")
-result = ctx.ewm(column="sales", span=3, func="var")
+ctx["sales_ewm_var"] = ctx.ewm(column="sales", span=3, func="var", order_by="date")
+ctx["sales_ewm_var_natural"] = ctx.ewm(column="sales", span=3, func="var")
 ```
 
 Both forms → `[NULL, 50, 92.857, 138.571, 180.968]`.
@@ -1195,11 +1195,11 @@ ctx.rolling(column="sales", window=5, func="mean", order_by="date",
 each partition:
 
 ```python
-result = ctx.groupby("region").rolling(
+ctx["region_rolling_mean"] = ctx.groupby("region").rolling(
     3, order_by="date", min_periods=1,
 ).mean("sales")
 
-result = ctx.groupby("region").rolling(
+ctx["region_rolling_sum"] = ctx.groupby("region").rolling(
     "3D", order_by="date", closed="both",
 ).sum("sales")
 ```
