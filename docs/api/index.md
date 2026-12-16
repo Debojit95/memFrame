@@ -104,8 +104,9 @@ Two memFrame-specific notes:
 | ClickHouse skipping | granule pruning for filters | sorting, joins, grouping |
 | ClickHouse projection | alternate order, part pruning | joins, uniqueness |
 
-See [Measured Index Benefits](index-benefits.md) for before/after plans and
-ClickHouse rows-read numbers.
+See [Index Benefits: Try It Yourself](index-benefits.md) for a runnable
+Jupyter walkthrough that creates indexes with the memFrame API and times the
+operations that benefit on DuckDB, PostgreSQL, and ClickHouse.
 
 Decision tree:
 
