@@ -6,7 +6,13 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-16
+
 ### Added
+- **Per-call cache override for SQL**: `ctx.run_sql(..., deep_cache=False)` and
+  `mf.run_sql(..., deep_cache=False)` bypass the deep cache for that call even
+  when `MemFrame(deep_cache=True)`; `deep_cache=True` forces it when the
+  instance was initialised with deep caching off.
 - **JSON-shaped uploads**: `mf.upload_json(...)` / `await mf.aupload_json(...)`
   accepts column dicts (lists or row-labelled), lists of record dicts, and
   `{"columns": [...], "data": [...]}` split tables, returning a dataset
@@ -41,14 +47,22 @@ to [Semantic Versioning](https://semver.org/).
 - PostgreSQL Arrow inserts spool the COPY buffer to a temporary file when it
   exceeds 8 MB, bounding client memory for large uploads.
 
+### Documentation
+- **Assignment in operation examples**: single-column examples across cleaning,
+  comparison, cumulative, datetime, window, transform, grouped operations, and
+  insert now use `ctx["name"] = ...` instead of a `result` variable.
+- **JSON upload, renderer, cache, and memory docs**: new documentation for
+  `upload_json` shapes, the `renderer` option and `polars` extra, preview-aware
+  cache replay, server-side dataset copies, streaming uploads, and the 64 MB
+  deep-cache payload cap.
+- **Index benefits walkthrough**: `docs/api/index-benefits.md` is now a
+  self-contained Jupyter walkthrough that uses memFrame APIs only (indexing plus
+  `filter`/`sort_values`/`max`) across DuckDB, PostgreSQL, and ClickHouse, with
+  a companion test that runs the cells.
 
 ## [0.20.0] - 2026-12-07
 
 ### Added
-- **Per-call cache override for SQL**: `ctx.run_sql(..., deep_cache=False)` and
-  `mf.run_sql(..., deep_cache=False)` bypass the deep cache for that call even
-  when `MemFrame(deep_cache=True)`; `deep_cache=True` forces it when the
-  instance was initialised with deep caching off.
 - **SQL runner**: `ctx.run_sql(...)` executes SQL against the active dataset and
   binds `{table}` to the quoted schema/table; `mf.run_sql(...)` executes fully
   qualified SQL against the connected database. Results are shaped to a scalar,
@@ -85,9 +99,6 @@ to [Semantic Versioning](https://semver.org/).
   (`set`, `set(0)`) returns a clear error with an example.
 
 ### Documentation
-- **Assignment in operation examples**: single-column examples across cleaning,
-  comparison, cumulative, datetime, window, transform, grouped operations, and
-  insert now use `ctx["name"] = ...` instead of a `result` variable.
 - **SQL Runner**: `docs/api/sql.md` documents dataset-bound `ctx.run_sql`,
   root `mf.run_sql`, `{table}` binding, result shapes, read-only mode, params,
   and cache/refresh behaviour.
