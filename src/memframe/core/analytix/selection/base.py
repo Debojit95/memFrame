@@ -514,6 +514,14 @@ class DataSelectionOps:
                         chunk_size=chunk_size,
                         new_table=new_table,
                         selected_columns=selected_sorted,
+                        cache_kind="ref",
+                        ref_schema=schema,
+                        ref_table=table,
+                        involved_cols=selected_sorted,
+                        generated_cols=[],
+                        result_cols=selected_sorted,
+                        owns_table=False,
+                        mutates=False,
                     )
                 return self._success_response(
                     f"select_dtypes include={include} exclude={exclude}",

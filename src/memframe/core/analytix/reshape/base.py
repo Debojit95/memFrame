@@ -135,6 +135,20 @@ class ReshapingOps:
     def _error(self, msg):
         return {"is_error": True, "message": "", "error_message": msg}
 
+    def _stream_response(
+        self, message, iterator, chunk_size, new_table=None, **extra
+    ):
+        return {
+            "is_error": False,
+            "message": message,
+            "error_message": None,
+            "result": None,
+            "iterator": iterator,
+            "chunk_size": chunk_size,
+            "new_table": new_table,
+            **extra,
+        }
+
     def _unsupported_backend_error(self) -> NotImplementedError:
         return NotImplementedError(
             f"Unsupported database backend for reshape operation: {self.db.__class__.__name__}"
@@ -224,11 +238,12 @@ class ReshapingOps:
                         ):
                             yield c
 
-                    return {
-                        "is_error": False,
-                        "iterator": iterator(),
-                        "new_table": new_table,
-                    }
+                    return self._stream_response(
+                        "reshape complete (streaming)",
+                        iterator(),
+                        chunk_size,
+                        new_table,
+                    )
 
                 df = await self._fetch_data(new_table, schema)
 
@@ -326,11 +341,12 @@ class ReshapingOps:
                         ):
                             yield c
 
-                    return {
-                        "is_error": False,
-                        "iterator": iterator(),
-                        "new_table": new_table,
-                    }
+                    return self._stream_response(
+                        "reshape complete (streaming)",
+                        iterator(),
+                        chunk_size,
+                        new_table,
+                    )
 
                 df = await self._fetch_data(new_table, schema)
 
@@ -449,11 +465,12 @@ class ReshapingOps:
                         ):
                             yield c
 
-                    return {
-                        "is_error": False,
-                        "iterator": iterator(),
-                        "new_table": new_table,
-                    }
+                    return self._stream_response(
+                        "reshape complete (streaming)",
+                        iterator(),
+                        chunk_size,
+                        new_table,
+                    )
 
                 df = await self._fetch_data(new_table, schema)
 
@@ -586,11 +603,12 @@ class ReshapingOps:
                         ):
                             yield c
 
-                    return {
-                        "is_error": False,
-                        "iterator": iterator(),
-                        "new_table": new_table,
-                    }
+                    return self._stream_response(
+                        "reshape complete (streaming)",
+                        iterator(),
+                        chunk_size,
+                        new_table,
+                    )
 
                 df = await self._fetch_data(new_table, schema)
 
@@ -763,11 +781,12 @@ class ReshapingOps:
                         ):
                             yield c
 
-                    return {
-                        "is_error": False,
-                        "iterator": iterator(),
-                        "new_table": new_table,
-                    }
+                    return self._stream_response(
+                        "reshape complete (streaming)",
+                        iterator(),
+                        chunk_size,
+                        new_table,
+                    )
 
                 df = await self._fetch_data(new_table, schema)
 
@@ -889,11 +908,12 @@ class ReshapingOps:
                         ):
                             yield c
 
-                    return {
-                        "is_error": False,
-                        "iterator": iterator(),
-                        "new_table": new_table,
-                    }
+                    return self._stream_response(
+                        "reshape complete (streaming)",
+                        iterator(),
+                        chunk_size,
+                        new_table,
+                    )
 
                 df = await self._fetch_data(new_table, schema)
 
@@ -1016,11 +1036,25 @@ class ReshapingOps:
                         ):
                             yield c
 
-                    return {
-                        "is_error": False,
-                        "iterator": iterator(),
-                        "new_table": new_table,
-                    }
+                    result_cols = [
+                        c
+                        for c in await self._get_table_columns(new_table, schema)
+                        if c not in HIDDEN_COLUMNS
+                    ]
+                    return self._stream_response(
+                        "rank complete (streaming)",
+                        iterator(),
+                        chunk_size,
+                        new_table,
+                        cache_kind="ref",
+                        ref_schema=schema,
+                        ref_table=new_table,
+                        owns_table=True,
+                        involved_cols=columns + rank_cols,
+                        generated_cols=rank_cols,
+                        new_columns=rank_cols,
+                        result_cols=result_cols,
+                    )
 
                 involved_cols = columns + rank_cols
                 safe_cols = [SQLIdentifierSanitizer.sanitize(c) for c in involved_cols]
@@ -1176,11 +1210,25 @@ class ReshapingOps:
                         ):
                             yield c
 
-                    return {
-                        "is_error": False,
-                        "iterator": iterator(),
-                        "new_table": new_table,
-                    }
+                    result_cols = [
+                        c
+                        for c in await self._get_table_columns(new_table, schema)
+                        if c not in HIDDEN_COLUMNS
+                    ]
+                    return self._stream_response(
+                        "groupby rank complete (streaming)",
+                        iterator(),
+                        chunk_size,
+                        new_table,
+                        cache_kind="ref",
+                        ref_schema=schema,
+                        ref_table=new_table,
+                        owns_table=True,
+                        involved_cols=columns + groupby + rank_cols,
+                        generated_cols=rank_cols,
+                        new_columns=rank_cols,
+                        result_cols=result_cols,
+                    )
 
                 involved_cols = columns + groupby + rank_cols
                 safe_cols = [SQLIdentifierSanitizer.sanitize(c) for c in involved_cols]
