@@ -28,7 +28,7 @@ def chunk_ctx():
         connection_type="local",
         connection_params={"db_path": ":memory:"},
         deep_cache=True,
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         yield mf.upload_df(_frame(), filename="chunk_cache")
@@ -44,7 +44,11 @@ def _materialize(iterator):
     chunks = asyncio.run(_collect(iterator))
     if not chunks:
         return [], pd.DataFrame()
-    return chunks, pd.concat(chunks, ignore_index=True)
+    frames = [
+        chunk.to_pandas() if hasattr(chunk, "to_pandas") else chunk
+        for chunk in chunks
+    ]
+    return chunks, pd.concat(frames, ignore_index=True)
 
 
 PUBLIC_CASES = [
@@ -116,16 +120,20 @@ def test_cached_chunked_wrapper_returns_iterator_on_hit(
 ):
     wrapper = wrapper_cls(chunk_ctx)
     first = asyncio.run(getattr(wrapper, method)(chunk_size=2, **kwargs))
+    first_chunks = asyncio.run(_collect(first["iterator"]))
     first_df = pd.concat(
-        asyncio.run(_collect(first["iterator"])), ignore_index=True
+        [chunk.to_pandas() if hasattr(chunk, "to_pandas") else chunk for chunk in first_chunks],
+        ignore_index=True,
     )
 
     second = asyncio.run(getattr(wrapper, method)(chunk_size=2, **kwargs))
     assert second["result"] is None
     assert hasattr(second["iterator"], "__aiter__")
     assert second["_cache"]["from_cache"] is True
+    second_chunks = asyncio.run(_collect(second["iterator"]))
     second_df = pd.concat(
-        asyncio.run(_collect(second["iterator"])), ignore_index=True
+        [chunk.to_pandas() if hasattr(chunk, "to_pandas") else chunk for chunk in second_chunks],
+        ignore_index=True,
     )
     pd.testing.assert_frame_equal(first_df, second_df)
 
@@ -136,7 +144,7 @@ def test_cached_chunked_ignores_preview_rows():
         connection_params={"db_path": ":memory:"},
         deep_cache=True,
         preview_rows=2,
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         ctx = mf.upload_df(_frame(), filename="chunk_preview")
@@ -155,7 +163,6 @@ def test_cached_chunked_ignores_preview_rows():
 
 
 def test_cached_chunked_polars_renderer():
-    pytest.importorskip("polars")
     import polars as pl
 
     mf = MemFrame(

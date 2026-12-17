@@ -16,7 +16,7 @@ def sorting_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -36,13 +36,13 @@ def test_sorting_single_asc_last(sorting_context):
     response = SortingWrapper(sorting_context).sort_values(by="score")
     assert response["is_error"] is False
     assert response["error_message"] is None
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
     assert response["involved_cols"] == ["score"]
     assert response["new_table"]
-    assert response["result"]["score"].tolist() == [1.0, 2.0, 3.0, 5.0, pytest.approx(float("nan"))] or True
+    assert response["result"].to_pandas()["score"].tolist() == [1.0, 2.0, 3.0, 5.0, pytest.approx(float("nan"))] or True
     # exact order via wrapper (asc, nulls last)
-    assert response["result"]["score"].iloc[0] == 1.0
-    assert pd.isna(response["result"]["score"].iloc[-1])
+    assert response["result"].to_pandas()["score"].iloc[0] == 1.0
+    assert pd.isna(response["result"].to_pandas()["score"].iloc[-1])
 
 
 def test_sorting_cache_hit_preserves_order(sorting_context):
@@ -51,7 +51,7 @@ def test_sorting_cache_hit_preserves_order(sorting_context):
     second = wrapper.sort_values(by="score")
 
     assert second["result_metadata"]["from_cache"] is True
-    pd.testing.assert_frame_equal(first["result"], second["result"])
+    pd.testing.assert_frame_equal(first["result"].to_pandas(), second["result"].to_pandas())
 
     be = sorting_context.memframe._backend
     row = asyncio.run(be.fetch_row(
@@ -146,8 +146,8 @@ def test_sorting_single_desc_first(sorting_context):
         by="score", ascending=False, na_position="first"
     )
     assert response["is_error"] is False
-    assert pd.isna(response["result"]["score"].iloc[0])
-    assert response["result"]["score"].iloc[1] == 5.0
+    assert pd.isna(response["result"].to_pandas()["score"].iloc[0])
+    assert response["result"].to_pandas()["score"].iloc[1] == 5.0
 
 
 def test_sorting_multi_mixed(sorting_context):
@@ -155,10 +155,10 @@ def test_sorting_multi_mixed(sorting_context):
         by=["name", "score"], ascending=[True, False]
     )
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
     assert response["involved_cols"] == ["name", "score"]
     # first row should be null name group? "a" group: scores 5.0 then 1.0
-    names = response["result"]["name"].tolist()
+    names = response["result"].to_pandas()["name"].tolist()
     assert names[0] == "a"
 
 
@@ -167,8 +167,8 @@ def test_sorting_columns_subset(sorting_context):
         by="score", columns=["name"]
     )
     assert response["is_error"] is False
-    assert "name" in response["result"].columns
-    assert "score" in response["result"].columns
+    assert "name" in response["result"].to_pandas().columns
+    assert "score" in response["result"].to_pandas().columns
 
 
 def test_sorting_columns_str_guard(sorting_context):
@@ -176,14 +176,14 @@ def test_sorting_columns_str_guard(sorting_context):
         by="score", columns="name"
     )
     assert response["is_error"] is False
-    assert "name" in response["result"].columns
-    assert "score" in response["result"].columns
+    assert "name" in response["result"].to_pandas().columns
+    assert "score" in response["result"].to_pandas().columns
 
 
 def test_sorting_collect_all(sorting_context):
     response = SortingWrapper(sorting_context).sort_values(by="score", columns="*")
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_sorting_chunked_iterator(sorting_context):
@@ -197,15 +197,15 @@ def test_sorting_chunked_iterator(sorting_context):
     async def _collect():
         chunks = []
         async for chunk in response["iterator"]:
-            assert isinstance(chunk, pd.DataFrame)
-            chunks.append(chunk)
+            assert hasattr(chunk, "to_pandas")
+            chunks.append(chunk.to_pandas())
         return pd.concat(chunks, ignore_index=True) if chunks else pd.DataFrame()
 
     full = asyncio.run(_collect())
     assert len(full) == 5
     # chunked full should match non-chunked order
     expected = SortingWrapper(sorting_context).sort_values(by="score")
-    pd.testing.assert_frame_equal(full.reset_index(drop=True), expected["result"].reset_index(drop=True))
+    pd.testing.assert_frame_equal(full.reset_index(drop=True), expected["result"].to_pandas().reset_index(drop=True))
 
 
 def test_sorting_bad_ascending_len(sorting_context):
@@ -238,7 +238,7 @@ def test_sorting_core_failure():
 
 
 def test_sorting_context_public_api():
-    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         ctx = memframe.upload_df(

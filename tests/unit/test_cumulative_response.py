@@ -12,7 +12,7 @@ def cumulative_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -28,10 +28,10 @@ def test_cumsum_returns_envelope_with_values(cumulative_context):
 
     assert response["is_error"] is False
     assert response["error_message"] is None
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
     assert response["generated_cols"] == ["cum_x_sum"]
     assert response["new_table"]
-    assert list(response["result"]["cum_x_sum"]) == [1.0, 3.0, 6.0]
+    assert list(response["result"].to_pandas()["cum_x_sum"]) == [1.0, 3.0, 6.0]
 
 
 def test_cumsum_with_order_col(cumulative_context):
@@ -39,7 +39,7 @@ def test_cumsum_with_order_col(cumulative_context):
 
     assert response["is_error"] is False
     assert response["generated_cols"] == ["cum_x_sum"]
-    assert dict(zip(response["result"]["g"], response["result"]["cum_x_sum"])) == {
+    assert dict(zip(response["result"].to_pandas()["g"], response["result"].to_pandas()["cum_x_sum"])) == {
         3: 6.0,
         1: 2.0,
         2: 5.0,

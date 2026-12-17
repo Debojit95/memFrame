@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple
 
+from memframe.core.table import TableData
 from memframe.dashboard import render as _render
 from memframe.dashboard.models import ChartType, DashboardDesign
 
@@ -15,7 +16,9 @@ def _is_figure(obj: Any) -> bool:
 
 
 def _is_dataframe(obj: Any) -> bool:
-    return hasattr(obj, "columns") and hasattr(obj, "to_html")
+    return isinstance(obj, TableData) or (
+        hasattr(obj, "columns") and hasattr(obj, "to_html")
+    )
 
 
 def _summarize_item(index: int, title: str, result: Any) -> str:
@@ -34,6 +37,12 @@ def _summarize_item(index: int, title: str, result: Any) -> str:
         except Exception:
             return f"{label}: Plotly figure"
     if _is_dataframe(result):
+        if isinstance(result, TableData):
+            sample = result.to_records(limit=2)
+            return (
+                f"{label}: DataFrame {len(result)} rows x {len(result.columns)} cols; "
+                f"columns={list(result.columns)}; sample={sample}"
+            )
         df = result
         sample = df.head(2).to_dict("records")
         return (

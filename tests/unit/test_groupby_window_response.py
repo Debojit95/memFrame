@@ -13,7 +13,7 @@ def groupby_window_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -44,10 +44,10 @@ def test_rolling_mean_values(groupby_window_context):
 
     assert response["is_error"] is False
     assert response["error_message"] is None
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
     assert response["new_column"] == "x_rolling_mean_w2_by_g"
     assert response["new_table"]
-    frame = _sorted_by(response["result"])
+    frame = _sorted_by(response["result"].to_pandas())
     assert list(frame["x_rolling_mean_w2_by_g"]) == [10.0, 15.0, 25.0, 5.0, 10.0, 20.0]
 
 
@@ -92,7 +92,7 @@ def test_rolling_sum_values(groupby_window_context):
     )
 
     assert response["is_error"] is False
-    frame = _sorted_by(response["result"])
+    frame = _sorted_by(response["result"].to_pandas())
     assert list(frame["x_rolling_sum_w2_by_g"]) == [10.0, 30.0, 50.0, 5.0, 20.0, 40.0]
 
 
@@ -110,7 +110,7 @@ def test_rolling_multi_func_chains_single_table(groupby_window_context):
         "x_rolling_mean_w2_by_g",
     ]
     assert response["new_table"]
-    frame = _sorted_by(response["result"])
+    frame = _sorted_by(response["result"].to_pandas())
     assert list(frame["x_rolling_sum_w2_by_g"]) == [10.0, 30.0, 50.0, 5.0, 20.0, 40.0]
 
 
@@ -137,7 +137,7 @@ def test_expanding_sum_values(groupby_window_context):
     assert response["is_error"] is False
     assert response["new_columns"] == ["x_expanding_sum_by_g"]
     assert response["new_table"]
-    frame = _sorted_by(response["result"])
+    frame = _sorted_by(response["result"].to_pandas())
     assert list(frame["x_expanding_sum_by_g"]) == [10.0, 30.0, 60.0, 5.0, 20.0, 45.0]
 
 
@@ -151,7 +151,7 @@ def test_direct_rolling_async(groupby_window_context):
     response = asyncio.run(_run())
 
     assert response["is_error"] is False
-    frame = _sorted_by(response["result"])
+    frame = _sorted_by(response["result"].to_pandas())
     assert list(frame["x_rolling_max_w2_by_g"]) == [10.0, 20.0, 30.0, 5.0, 15.0, 25.0]
 
 

@@ -11,9 +11,9 @@ from typing import Dict, List, Optional, Any
 import json
 import traceback
 from datetime import datetime, timezone
-import pandas as pd
 
-from memframe.core.analytix._fetch import fetch_df as _fetch_df_rows
+from memframe.core.table import TableData
+from memframe.core.analytix._fetch import fetch_table as _fetch_table
 from memframe.core.analytix._cache_flags import deep_cache_active
 from memframe.db_manager.adapters.base import DatabaseAdapter
 from memframe.core.analytix._generated import markers_table
@@ -267,7 +267,7 @@ class GroupByStatsOps:
     # ------------------------------------------------------------------
     # Response wrappers
     # ------------------------------------------------------------------
-    def _success_response(self, message: str, result: pd.DataFrame, new_table: Optional[str],
+    def _success_response(self, message: str, result: TableData, new_table: Optional[str],
                           new_columns: List[str], group_cols: List[str], **extra) -> Dict[str, Any]:
         resp = {
             "is_error": False,
@@ -359,14 +359,14 @@ class GroupByStatsOps:
     async def _fetch_preview(
         self, output_table: str, schema: str, preview_cols: List[str],
         order_by_index: bool = False,
-    ) -> pd.DataFrame:
+    ) -> TableData:
         order = (
             f' ORDER BY {self.db.quote_identifier("_mf_idx")}'
             if order_by_index else ""
         )
         limit = getattr(self.db, "preview_rows", None)
         limit_sql = f" LIMIT {int(limit)}" if limit else ""
-        return await _fetch_df_rows(
+        return await _fetch_table(
             self.db,
             f"""SELECT {', '.join(self.db.quote_identifier(c) for c in preview_cols)}
                 FROM {self._qualified_table(output_table, schema)}{order}{limit_sql}""",

@@ -13,7 +13,7 @@ def selection_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -43,15 +43,15 @@ def test_selection_filtered_result_returns_dataframe(selection_context):
     response = SelectionWrapper(selection_context).iloc(row_indexer="value > 10")
 
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
-    assert len(response["result"]) == 2  # rows with value > 10
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
+    assert len(response["result"].to_pandas()) == 2  # rows with value > 10
 
 
 def test_selection_accepts_trailing_semicolon(selection_context):
     response = SelectionWrapper(selection_context).iloc(row_indexer="value > 10;")
 
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_selection_rejects_multistatement_row_indexer(selection_context):

@@ -15,6 +15,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+from memframe.core.table import TableData
 from memframe.dashboard.models import (
     ChartType,
     DashboardDesign,
@@ -63,7 +64,9 @@ def _is_figure(obj: Any) -> bool:
 
 
 def _is_dataframe(obj: Any) -> bool:
-    return hasattr(obj, "columns") and hasattr(obj, "to_html")
+    return isinstance(obj, TableData) or (
+        hasattr(obj, "columns") and hasattr(obj, "to_html")
+    )
 
 
 def _trace_grid_type(trace: Any) -> str:
@@ -113,27 +116,34 @@ def _apply_layout(fig: go.Figure, d: FigureDesign) -> None:
 
 def _build_figure(df: Any, d: FigureDesign) -> go.Figure:
     cols = list(df.columns)
+    data = df.to_pydict() if isinstance(df, TableData) else df
     x = d.x or (cols[0] if cols else None)
     y = d.y or (cols[1] if len(cols) > 1 else None)
     ct = d.chart_type
     if ct == ChartType.BAR:
-        fig = px.bar(df, x=x, y=y)
+        fig = px.bar(data, x=x, y=y)
     elif ct == ChartType.LINE:
-        fig = px.line(df, x=x, y=y)
+        fig = px.line(data, x=x, y=y)
     elif ct == ChartType.SCATTER:
-        fig = px.scatter(df, x=x, y=y)
+        fig = px.scatter(data, x=x, y=y)
     elif ct == ChartType.PIE:
-        fig = px.pie(df, names=x, values=y)
+        fig = px.pie(data, names=x, values=y)
     elif ct == ChartType.HISTOGRAM:
-        fig = px.histogram(df, x=(x or (cols[0] if cols else None)))
+        fig = px.histogram(data, x=(x or (cols[0] if cols else None)))
     elif ct == ChartType.BOX:
-        fig = px.box(df, x=x, y=y)
+        fig = px.box(data, x=x, y=y)
     else:
-        fig = px.bar(df, x=x, y=y)
+        fig = px.bar(data, x=x, y=y)
     return fig
 
 
 def _df_to_table(df: Any, max_rows: Optional[int]) -> go.Table:
+    if isinstance(df, TableData):
+        view = df.head(max_rows) if max_rows else df
+        return go.Table(
+            header=dict(values=list(view.columns)),
+            cells=dict(values=[view.column(c) for c in view.columns]),
+        )
     view = df.head(max_rows) if max_rows else df
     return go.Table(
         header=dict(values=list(view.columns)),

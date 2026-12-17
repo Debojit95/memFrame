@@ -1,8 +1,8 @@
-import numpy as np
 
 from memframe.core.ingestion.datatype_detector import DatatypeDetector
 
 from memframe.core.analytix.comparison import ComparisonOps, make_comparison_ops
+from memframe.core.analytix._fetch import sample_column_values
 from memframe.cache import record_call
 
 
@@ -57,8 +57,7 @@ class ComparisonOrchestrator:
         if sample_df.empty:
             return "categorical"
 
-        # Prefer exact name; fallback to first selected column.
-        series = sample_df[column].replace('', np.nan) if column in sample_df.columns else sample_df.iloc[:, 0]
+        series = sample_column_values(sample_df, column)
         import pyarrow as pa
         chunked = pa.chunked_array([pa.array(series)])
         inferred = self._dtype_detector._infer_column(chunked)

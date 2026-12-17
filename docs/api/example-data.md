@@ -38,9 +38,14 @@ ctx = mf.DataFrame(
     dtypes={"month": "VARCHAR", "notes": "VARCHAR"},
 )
 
-ctx.dtypes
-ctx.head()
+ctx.dtypes          # column -> backend type mapping
+ctx.head()          # default inline renderer: plain ASCII preview table
 ```
+
+With the default `renderer="inline"`, `ctx.head()` returns a plain-text
+keyboard-symbol preview table (`InlineTable`) suitable for terminals and
+Jupyter. Pass `renderer="pandas"` (or `"polars"`) to `MemFrame(...)` when you
+want a DataFrame result for indexing and chaining.
 
 `ctx` is the public `ContextManager` for the uploaded table. Every computation
 in the docs is called on `ctx`; the lower-level wrapper classes are

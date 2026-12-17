@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Any, Dict, List, Optional, Sequence
 
-import pandas as pd
-
+from memframe.core.table import TableData
 from memframe.core.analytix._response import fail, ok
 
 READ_ONLY_KEYWORDS = {"SELECT", "WITH", "SHOW", "DESCRIBE", "EXPLAIN", "VALUES"}
@@ -110,23 +110,27 @@ def assert_single_statement(sql: str) -> Optional[str]:
 def _python_value(value: Any) -> Any:
     if value is None:
         return None
+    if isinstance(value, float) and math.isnan(value):
+        return None
+    if hasattr(value, "item"):
+        try:
+            value = value.item()
+        except (TypeError, ValueError):
+            pass
+    if isinstance(value, float) and math.isnan(value):
+        return None
     try:
-        if pd.isna(value):
+        if value != value:
             return None
     except (TypeError, ValueError):
         pass
-    if hasattr(value, "item"):
-        try:
-            return value.item()
-        except (TypeError, ValueError):
-            pass
     return value
 
 
-def shape_result(df: Optional[pd.DataFrame], shape: str) -> Any:
+def shape_result(df: Optional[TableData], shape: str) -> Any:
     if df is None:
         return None
-    df = df.reset_index(drop=True)
+    df = TableData.from_arrow(df.arrow)
     if shape == "df":
         return df
     if df.empty:
@@ -138,15 +142,15 @@ def shape_result(df: Optional[pd.DataFrame], shape: str) -> Any:
     if shape == "scalar":
         if df.shape != (1, 1):
             raise ValueError("Expected exactly one row and one column")
-        return _python_value(df.iat[0, 0])
+        return _python_value(df.rows[0][0])
     if shape == "list":
         if df.shape[1] != 1:
             raise ValueError("Expected exactly one column")
-        return [_python_value(v) for v in df.iloc[:, 0].tolist()]
+        return [_python_value(v) for v in df.column(0)]
     if df.shape == (1, 1):
-        return _python_value(df.iat[0, 0])
+        return _python_value(df.rows[0][0])
     if df.shape[1] == 1:
-        return [_python_value(v) for v in df.iloc[:, 0].tolist()]
+        return [_python_value(v) for v in df.column(0)]
     return df
 
 
@@ -195,15 +199,15 @@ class DataSqlOps:
             await self.db.execute(sql, *params)
             return ok("SQL executed", result=None, mutates=True)
 
-        df = await self.db.fetch_df(sql, *params)
+        table = await self.db.fetch_table(sql, *params)
         try:
-            shaped = shape_result(df, shape)
+            shaped = shape_result(table, shape)
         except ValueError as exc:
             return fail(str(exc))
         return ok(
             "SQL executed",
             result=shaped,
-            columns=list(df.columns) if df is not None else [],
+            columns=list(table.columns) if table is not None else [],
         )
 
 

@@ -13,7 +13,7 @@ def _open():
     mf = MemFrame(
         connection_type="local", connection_params={"db_path": ":memory:"},
         deep_cache=True,
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     ctx = asyncio.run(mf.aupload_df(
         pd.DataFrame({
@@ -164,7 +164,7 @@ def test_non_deep_source_writeback_keeps_the_dataset():
     mf = MemFrame(
         connection_type="local", connection_params={"db_path": ":memory:"},
         deep_cache=False,
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         ctx = asyncio.run(mf.aupload_df(
@@ -258,7 +258,7 @@ def test_filter_caches_a_mf_idx_selection():
         second = asyncio.run(wrapper.afilter("x >= 2"))
 
         assert second["result_metadata"]["from_cache"] is True
-        assert first["result"].equals(second["result"])
+        assert first["result"].to_pandas().equals(second["result"].to_pandas())
         assert len(_method_rows(mf, did)) == 1
 
         row = asyncio.run(mf._backend.fetch_row(
@@ -291,7 +291,7 @@ def test_filter_create_flag_is_a_source_ref():
         wrapper = FilteringWrapper(ctx)
         first = asyncio.run(wrapper.afilter("x >= 2", create_flag=True))
         assert first["flag_column"] == "filter_flag_x_gte_2"
-        assert "filter_flag_x_gte_2" in first["result"].columns
+        assert "filter_flag_x_gte_2" in first["result"].to_pandas().columns
 
         flags = asyncio.run(mf._backend.fetch(
             f'SELECT "filter_flag_x_gte_2" FROM memframe_upload."{did}__base" '
@@ -315,7 +315,7 @@ def test_filter_selection_does_not_leak_without_deep_cache():
     mf = MemFrame(
         connection_type="local", connection_params={"db_path": ":memory:"},
         deep_cache=False,
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         ctx = asyncio.run(mf.aupload_df(

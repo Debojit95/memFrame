@@ -13,7 +13,7 @@ def window_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -37,9 +37,9 @@ def test_rolling_sum_values(window_context):
     )
 
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
     assert response["new_column"] == "sales_rolling_sum_w3"
-    assert list(response["result"]["sales_rolling_sum_w3"]) == [
+    assert list(response["result"].to_pandas()["sales_rolling_sum_w3"]) == [
         10.0,
         30.0,
         60.0,
@@ -75,7 +75,7 @@ def test_rolling_mean_values(window_context):
     )
 
     assert response["is_error"] is False
-    assert list(response["result"]["sales_rolling_mean_w2"]) == [
+    assert list(response["result"].to_pandas()["sales_rolling_mean_w2"]) == [
         10.0,
         15.0,
         25.0,
@@ -111,7 +111,7 @@ def test_rolling_multi_func_chains_single_table(window_context):
     ]
     assert response["successful_funcs"] == ["sum", "mean"]
     assert response["new_table"]
-    assert list(response["result"]["sales_rolling_sum_w3"]) == [
+    assert list(response["result"].to_pandas()["sales_rolling_sum_w3"]) == [
         10.0,
         30.0,
         60.0,
@@ -146,7 +146,7 @@ def test_rolling_min_on_datetime_col(window_context):
 
     assert response["is_error"] is False
     dates = list(pd.date_range("2024-01-01", periods=5, freq="D"))
-    assert list(response["result"]["ts_rolling_min_w2"]) == [
+    assert list(response["result"].to_pandas()["ts_rolling_min_w2"]) == [
         dates[0],
         dates[0],
         dates[1],
@@ -161,8 +161,8 @@ def test_expanding_sum_values(window_context):
     )
 
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
-    assert list(response["result"]["sales_expanding_sum"]) == [
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
+    assert list(response["result"].to_pandas()["sales_expanding_sum"]) == [
         10.0,
         30.0,
         60.0,
@@ -177,8 +177,8 @@ def test_ewm_mean_on_numeric_col(window_context):
     )
 
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
-    assert len(response["result"]) == 5
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
+    assert len(response["result"].to_pandas()) == 5
 
 
 def test_ewm_on_string_col_rejected(window_context):
@@ -200,7 +200,7 @@ def test_fluent_builder_rolling_mean(window_context):
 
     assert response["is_error"] is False
     assert response["new_column"] == "sales_rolling_mean_w2"
-    assert list(response["result"]["sales_rolling_mean_w2"]) == [
+    assert list(response["result"].to_pandas()["sales_rolling_mean_w2"]) == [
         10.0,
         15.0,
         25.0,
@@ -215,7 +215,7 @@ def test_rolling_default_min_periods_is_window(window_context):
     )
 
     assert response["is_error"] is False
-    values = response["result"]["sales_rolling_mean_w3"]
+    values = response["result"].to_pandas()["sales_rolling_mean_w3"]
     assert values.iloc[0] != values.iloc[0]  # NaN
     assert values.iloc[1] != values.iloc[1]  # NaN
     assert list(values.iloc[2:]) == [20.0, 30.0, 40.0]

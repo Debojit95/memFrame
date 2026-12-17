@@ -997,7 +997,7 @@ method) returns the raw operation envelope:
 {
     "is_error": False,
     "message": "Rolling mean on 'sales' (window=2)",
-    "result": <pandas.DataFrame>,
+    "result": <TableData>,
     "new_table": "ab12CD",                   # source table (ref target)
     "new_columns": ["sales_rolling_mean_w2"],
     "new_column": "sales_rolling_mean_w2",   # single-function calls only

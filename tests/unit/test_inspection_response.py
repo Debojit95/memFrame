@@ -13,7 +13,7 @@ def inspection_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -29,8 +29,8 @@ def test_inspection_dataframe_result_uses_common_envelope(inspection_context):
 
     assert response["is_error"] is False
     assert response["error_message"] is None
-    assert isinstance(response["result"], pd.DataFrame)
-    assert response["result"].shape == (2, 1)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
+    assert response["result"].to_pandas().shape == (2, 1)
     assert "current_state" not in response
 
 
@@ -38,8 +38,8 @@ def test_inspection_current_state_is_moved_to_result(inspection_context):
     response = TableOpsWrapper(inspection_context).insert("added", [4, 5, 6])
 
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
-    assert "added" in response["result"].columns
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
+    assert "added" in response["result"].to_pandas().columns
     assert "current_state" not in response
 
 

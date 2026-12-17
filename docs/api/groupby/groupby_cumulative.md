@@ -220,7 +220,7 @@ operation envelope:
 {
     "is_error": False,
     "message": "Cumulative sum of 'sales' grouped by [region] ...",
-    "result": <pandas.DataFrame>,
+    "result": <TableData>,
     "new_table": "ab12CD",          # source table (ref target)
     "new_columns": ["cum_sales_sum_by_region"],
     "group_cols": ["region"],

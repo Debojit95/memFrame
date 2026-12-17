@@ -12,7 +12,7 @@ def groupby_cumulative_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -38,10 +38,10 @@ def test_cumsum_values(groupby_cumulative_context):
 
     assert response["is_error"] is False
     assert response["error_message"] is None
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
     assert response["new_columns"] == ["cum_x_sum_by_g"]
     assert response["new_table"]
-    assert _by_x(response["result"], "cum_x_sum_by_g") == {
+    assert _by_x(response["result"].to_pandas(), "cum_x_sum_by_g") == {
         1.0: 1.0,
         2.0: 3.0,
         3.0: 3.0,
@@ -65,7 +65,7 @@ def test_cumprod_values(groupby_cumulative_context):
     response = GroupByCumulativeWrapper(groupby_cumulative_context).groupby("g").cumprod("x")
 
     assert response["is_error"] is False
-    prod = _by_x(response["result"], "cum_x_prod_by_g")
+    prod = _by_x(response["result"].to_pandas(), "cum_x_prod_by_g")
     for x, value in {1.0: 1.0, 2.0: 2.0, 3.0: 3.0, 4.0: 12.0}.items():
         assert prod[x] == pytest.approx(value)
 

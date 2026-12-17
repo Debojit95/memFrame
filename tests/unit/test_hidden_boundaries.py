@@ -9,7 +9,8 @@ from memframe.client import MemFrame
 
 def _open(df, filename):
     mf = MemFrame(
-        connection_type="local", connection_params={"db_path": ":memory:"}
+        connection_type="local", connection_params={"db_path": ":memory:"},
+        renderer="pandas",
     )
     asyncio.run(mf.aconnect())
     return mf, asyncio.run(mf.aupload_df(df, filename=filename))
@@ -64,7 +65,7 @@ def test_preview_rows_limits_feature_results_and_cache():
         connection_params={"db_path": ":memory:"},
         deep_cache=True,
         preview_rows=5,
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         ctx = asyncio.run(mf.aupload_df(
@@ -98,7 +99,7 @@ def test_preview_rows_must_be_positive():
             connection_type="local",
             connection_params={"db_path": ":memory:"},
             preview_rows=0,
-        )
+        renderer="pandas")
     except ConfigurationError:
         return
     raise AssertionError("preview_rows=0 should raise ConfigurationError")
@@ -108,13 +109,13 @@ def test_default_preview_rows_is_unbounded():
     default = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     assert default.preview_rows is None
     bounded = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
         preview_rows=5,
-    )
+    renderer="pandas")
     assert bounded.preview_rows == 5
 
 
@@ -122,7 +123,7 @@ def test_default_preview_returns_full_results():
     mf = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         ctx = asyncio.run(mf.aupload_df(
@@ -140,7 +141,7 @@ def test_preview_rows_limits_sort_and_filter():
         connection_params={"db_path": ":memory:"},
         deep_cache=True,
         preview_rows=5,
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         ctx = asyncio.run(mf.aupload_df(
@@ -173,7 +174,7 @@ def test_preview_rows_limits_map_feature():
         connection_params={"db_path": ":memory:"},
         deep_cache=True,
         preview_rows=5,
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         ctx = asyncio.run(mf.aupload_df(
@@ -212,7 +213,7 @@ def test_preview_rows_limits_datetime_diff():
         connection_params={"db_path": ":memory:"},
         deep_cache=True,
         preview_rows=5,
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         ctx = asyncio.run(mf.aupload_df(
@@ -244,7 +245,7 @@ def test_preview_rows_limits_is_weekend():
         connection_params={"db_path": ":memory:"},
         deep_cache=True,
         preview_rows=5,
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         ctx = asyncio.run(mf.aupload_df(

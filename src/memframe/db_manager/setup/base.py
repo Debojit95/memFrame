@@ -57,6 +57,11 @@ class DatabaseBackend(ABC):
             raise ConnectionNotReady("Backend pool not set. Call aconnect() first.")
         return await self.pool.fetch(query, *params)
 
+    async def fetch_table(self, query: str, *params):
+        if self.pool is None:
+            raise ConnectionNotReady("Backend pool not set. Call aconnect() first.")
+        return await self.pool.fetch_table(query, *params)
+
     async def fetch_df(self, query: str, *params):
         if self.pool is None:
             raise ConnectionNotReady("Backend pool not set. Call aconnect() first.")

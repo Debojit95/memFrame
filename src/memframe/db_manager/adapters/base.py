@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 from typing import Any, Dict, List
 
 from memframe.db_manager.connection import BasePool
+from memframe.core.table import TableData
 
 
 class DatabaseAdapter(ABC):
@@ -33,15 +34,22 @@ class DatabaseAdapter(ABC):
         """Execute a SELECT and return a single row."""
         pass
 
+    async def fetch_table(self, sql: str, *args) -> TableData:
+        """Execute a SELECT and return renderer-neutral TableData."""
+        pool = getattr(self, "_pool", None)
+        if pool is not None and hasattr(pool, "fetch_table"):
+            return await pool.fetch_table(sql, *args)
+        rows = await self.fetch(sql, *args)
+        if not rows:
+            return TableData.empty_table([])
+        if isinstance(rows[0], dict):
+            columns = list(rows[0].keys())
+            return TableData.from_records(rows, columns=columns)
+        return TableData.from_records(rows)
+
     async def fetch_df(self, sql: str, *args):
         """Execute a SELECT and return a pandas DataFrame."""
-        pool = getattr(self, "_pool", None)
-        if pool is not None and hasattr(pool, "fetch_df"):
-            return await pool.fetch_df(sql, *args)
-        rows = await self.fetch(sql, *args)
-        import pandas as pd
-
-        return pd.DataFrame.from_records(rows)
+        return (await self.fetch_table(sql, *args)).to_pandas()
 
     @abstractmethod
     async def get_column_types(self, table: str, schema: str) -> Dict[str, str]:

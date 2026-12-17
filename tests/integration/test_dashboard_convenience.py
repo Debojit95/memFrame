@@ -30,7 +30,7 @@ pytestmark = [
 
 @pytest.fixture
 def mf():
-    m = MemFrame(connection_type="local")
+    m = MemFrame(connection_type="local", renderer="pandas")
     asyncio.run(m.aconnect())
     df = pd.DataFrame(
         {

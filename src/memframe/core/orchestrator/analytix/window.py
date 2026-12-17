@@ -1,6 +1,6 @@
 from typing import Any, Dict, List, Tuple, Union
 
-import numpy as np
+from memframe.core.analytix._fetch import sample_column_values
 from memframe.core.analytix.window import WindowOps, make_window_ops
 from memframe.core.analytix._generated import (
     drop_table_if_exists, make_sig, publish_row_aligned,
@@ -57,7 +57,7 @@ class WindowOrchestrator:
         if sample_df.empty:
             return "categorical"
 
-        series = sample_df[column].replace('', np.nan) if column in sample_df.columns else sample_df.iloc[:, 0]
+        series = sample_column_values(sample_df, column)
         import pyarrow as pa
         chunked = pa.chunked_array([pa.array(series)])
         inferred = self._dtype_detector._infer_column(chunked)

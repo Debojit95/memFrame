@@ -14,7 +14,7 @@ def ctx():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe
@@ -45,7 +45,7 @@ def test_rolling_moments_match_pandas(ctx, func, window):
         column="x", window=window, func=func, order_by="o", min_periods=1
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("o")
+    got = response["result"].to_pandas().sort_values("o")
     column = [c for c in got.columns if c.startswith("x_rolling")][0]
     expected = getattr(
         frame["x"].rolling(window, min_periods=1), func
@@ -64,7 +64,7 @@ def test_expanding_moments_match_pandas(ctx, func):
         column="x", func=func, order_by="o", min_periods=1
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("o")
+    got = response["result"].to_pandas().sort_values("o")
     column = [c for c in got.columns if c.startswith("x_expanding")][0]
     expected = getattr(
         frame["x"].expanding(min_periods=1), func
@@ -83,7 +83,7 @@ def test_time_window_moments_match_pandas(ctx, func):
         column="x", window="3D", func=func, order_by="t", min_periods=1
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("t")
+    got = response["result"].to_pandas().sort_values("t")
     column = [c for c in got.columns if c.startswith("x_rolling")][0]
     expected = getattr(
         frame.set_index("t", drop=False)["x"].rolling("3D", min_periods=1),
@@ -103,7 +103,7 @@ def test_moments_use_center_and_closed(ctx):
         min_periods=1, center=True, closed="both",
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("o")
+    got = response["result"].to_pandas().sort_values("o")
     column = [c for c in got.columns if c.startswith("x_rolling")][0]
     expected = frame["x"].rolling(
         4, min_periods=1, center=True, closed="both"
@@ -131,7 +131,7 @@ def test_grouped_moments_match_pandas(ctx, func):
             )
         )
         assert response["is_error"] is False, response.get("failed_funcs")
-        got = response["result"].sort_values(["g", "o"])
+        got = response["result"].to_pandas().sort_values(["g", "o"])
         column = [c for c in got.columns if func in c][0]
 
         ordered = frame.sort_values(["g", "o"], kind="mergesort")
@@ -163,7 +163,7 @@ def test_moment_edge_cases(ctx):
     response = wrapper.rolling(
         column="x", window=4, func="skew", order_by="o", min_periods=1
     )
-    got = response["result"].sort_values("o")
+    got = response["result"].to_pandas().sort_values("o")
     column = [c for c in got.columns if "skew" in c][0]
     values = got[column].to_numpy(dtype=float)
     assert np.isnan(values[1])
@@ -173,7 +173,7 @@ def test_moment_edge_cases(ctx):
     response = wrapper.rolling(
         column="x", window=4, func="kurt", order_by="o", min_periods=1
     )
-    got = response["result"].sort_values("o")
+    got = response["result"].to_pandas().sort_values("o")
     column = [c for c in got.columns if "kurt" in c][0]
     values = got[column].to_numpy(dtype=float)
     assert np.isnan(values[2])

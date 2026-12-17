@@ -3,9 +3,9 @@ import math
 import re
 import traceback
 from datetime import datetime, timezone
-import pandas as pd
 
-from memframe.core.analytix._fetch import fetch_df as _fetch_df_rows
+from memframe.core.table import TableData
+from memframe.core.analytix._fetch import fetch_table as _fetch_table
 from memframe.db_manager.adapters.base import DatabaseAdapter
 from memframe.core.indexing import HIDDEN_COLUMNS
 from memframe.utils.helper import SQLIdentifierSanitizer
@@ -162,7 +162,7 @@ class DataCleaningOps:
     async def _fetchval(self, sql: str, *args):
         return await self.db.fetchval(sql, *args)
 
-    async def _fetch_data(self, table: str, schema: str, columns: Any = "*", limit:int = -1) -> pd.DataFrame:
+    async def _fetch_data(self, table: str, schema: str, columns: Any = "*", limit:int = -1) -> TableData:
         """Return a DataFrame sample of the table for the response."""
         qualified = self._qualified_table(table, schema)
 
@@ -186,7 +186,7 @@ class DataCleaningOps:
         sql = f"SELECT {column_clause} FROM {qualified}"
         if limit and int(limit) > 0:
             sql += f" LIMIT {int(limit)}"
-        return await _fetch_df_rows(self.db, sql)
+        return await _fetch_table(self.db, sql)
 
     async def _get_column_type(self, table: str, schema: str, column: str) -> str:
         types = await self.db.get_column_types(table, schema)
@@ -443,7 +443,7 @@ class DataCleaningOps:
                         message="All columns dropped (all contained missing values)",
                         involved_cols=cols,
                         generated_cols=[],
-                        result=pd.DataFrame(),
+                        result=TableData.empty_table([]),
                     )
 
                 query = f'SELECT {", ".join(selected_cols)} FROM {qualified}'
@@ -1189,7 +1189,7 @@ class DataCleaningOps:
                             SELECT "{safe_col}", filled_val AS "{safe_new}"
                             FROM filled ORDER BY __pord"""
                     )
-                    sample_df = pd.DataFrame.from_records([dict(r) for r in sample_rows])
+                    sample_df = TableData.from_records([dict(r) for r in sample_rows])
                 await self._exec(f"""
                     WITH {ctes},
                     filled AS (

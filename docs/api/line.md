@@ -3,7 +3,7 @@
 Source: `src/wrappers/plots/line.py`
 
 `LineWrapper` is the public line chart plotting interface exposed through a
-`ContextManager`. It fetches the active backend table into a pandas DataFrame
+`ContextManager`. It fetches the active backend table
 for the requested columns, then delegates chart construction to
 `plotly.express.line`.
 

@@ -116,13 +116,19 @@ dataset management, see the [DB Manager](connector.md) pages.
 ## Return values
 
 On a dataset context, public methods return the resulting table directly.
-`MemFrame(renderer=...)` chooses the table form: `"inline"` (default) and
-`"pandas"` return a `pandas.DataFrame`; `"polars"` returns a
-`polars.DataFrame` (requires `memframe[polars]`). Notebooks render the default
-inline. Non-table results — scalars, lists, dicts, Series, and plotly figures —
-are returned unchanged in every mode. Cache hits are converted on replay.
+`MemFrame(renderer=...)` chooses the table form:
+
+- `"inline"` (default): a plain-text ASCII preview table (`InlineTable`, a
+  `str` subclass). It prints directly in a terminal and renders as monospace
+  text in Jupyter. Preview only — no DataFrame API or chaining.
+- `"pandas"`: a `pandas.DataFrame` for programmatic use.
+- `"polars"`: a `polars.DataFrame` (bundled with memframe).
+
+Non-table results — scalars, lists, dicts, Series, and plotly figures — are
+returned unchanged in every mode. Caches store renderer-neutral tables and
+replay in the active renderer's form.
 
 Calling the underlying wrapper classes (or a fluent builder's terminal method)
 returns the raw operation envelope instead — `{is_error, result, new_table,
-...}`. Invalid operations surface as `OperationError` once the envelope is
-unwrapped.
+...}` — with table results as renderer-neutral `TableData`. Invalid operations
+surface as `OperationError` once the envelope is unwrapped.

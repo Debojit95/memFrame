@@ -11,7 +11,7 @@ The builder pattern (groupby().rolling().mean()) is also retained.
 
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-import numpy as np
+from memframe.core.analytix._fetch import sample_column_values
 from memframe.core.analytix.groupby_window import (
     GroupbyWindowOps,
     make_groupby_window_ops,
@@ -310,7 +310,7 @@ class GroupByWindowOrchestrator:
         sample_df = await ops._fetch_data(table, schema, columns=[column], limit=10)
         if sample_df.empty:
             return "categorical"
-        series = sample_df[column].replace('', np.nan) if column in sample_df.columns else sample_df.iloc[:, 0]
+        series = sample_column_values(sample_df, column)
         import pyarrow as pa
         chunked = pa.chunked_array([pa.array(series)])
         inferred = self._dtype_detector._infer_column(chunked)

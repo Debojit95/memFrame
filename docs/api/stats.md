@@ -360,7 +360,9 @@ Parameters:
 
 Return behavior:
 
-- The method returns a pandas DataFrame correlation matrix directly.
+- The method returns a correlation matrix (rendered per the active
+  `MemFrame(renderer=...)`: plain-text preview by default, `pandas.DataFrame`
+  with `renderer="pandas"`, or `polars.DataFrame` with `renderer="polars"`).
 - The cache table name remains internal when persistence context is
   available.
 - The generated backend table stores the matrix in long format with

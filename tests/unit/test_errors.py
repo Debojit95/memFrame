@@ -15,7 +15,7 @@ from memframe.utils.helper import SQLIdentifierSanitizer
 
 @pytest.fixture
 def mf():
-    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(m.aconnect())
     try:
         yield m
@@ -113,7 +113,7 @@ class TestOpsConfigErrorPaths:
             asyncio.run(mf.aretrieve_operation(uploaded._data_id, 99))
 
     def test_upload_df_before_connect_raises(self):
-        m = MemFrame()
+        m = MemFrame(renderer="pandas")
         with pytest.raises(ConnectionNotReady, match="Not connected"):
             m.upload_df(pd.DataFrame({"a": [1]}))
 

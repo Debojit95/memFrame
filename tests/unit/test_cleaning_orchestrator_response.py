@@ -13,7 +13,7 @@ def cleaning_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -43,7 +43,8 @@ def test_groupby_validation_error_is_canonical(cleaning_context):
 
 def test_groupby_fillna_repeat_keeps_base_table():
     mf = MemFrame(
-        connection_type="local", connection_params={"db_path": ":memory:"}
+        connection_type="local", connection_params={"db_path": ":memory:"},
+        renderer="pandas"
     )
     asyncio.run(mf.aconnect())
     try:

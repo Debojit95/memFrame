@@ -1,9 +1,9 @@
 from typing import Any, Dict, List, Optional, Union
 
-import numpy as np
 
 from memframe.core.ingestion.datatype_detector import DatatypeDetector
 from memframe.core.analytix.cleaning import DataCleaningOps, make_cleaning_ops
+from memframe.core.analytix._fetch import sample_column_values
 from memframe.core.analytix._response import fail
 from memframe.core.indexing import assert_user_columns
 from memframe.cache import record_call
@@ -107,8 +107,7 @@ class CleaningOrchestrator:
         if sample_df.empty:
             return "categorical"
         
-        series = sample_df[column]
-        series = series.replace('', np.nan)
+        series = sample_column_values(sample_df, column)
         import pyarrow as pa
         chunked = pa.chunked_array([pa.array(series)])
         

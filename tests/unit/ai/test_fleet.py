@@ -33,7 +33,7 @@ _EXPECTED = {
 
 @pytest.fixture
 def session():
-    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(m.aconnect())
     df = pd.DataFrame({"name": ["a", "b", "a", "c"], "age": [20, 30, 25, 40]})
     ops = asyncio.run(m.aupload_df(df, filename="demo"))

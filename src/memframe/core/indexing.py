@@ -70,6 +70,11 @@ def visible_columns(columns: Iterable[Any]) -> List[Any]:
 
 def strip_hidden(df: Any) -> Any:
     """Remove hidden internal columns/keys from a user-facing result."""
+    from memframe.core.table import TableData
+
+    if isinstance(df, TableData):
+        drop = [c for c in df.columns if str(c) in HIDDEN_COLUMNS]
+        return df.drop_columns(drop) if drop else df
     if isinstance(df, pd.DataFrame):
         drop = [c for c in df.columns if str(c) in HIDDEN_COLUMNS]
         return df.drop(columns=drop) if drop else df

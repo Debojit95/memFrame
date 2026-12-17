@@ -259,10 +259,25 @@ class AnalyticsAgent:
         shown here, after the run, in their entirety. Plots already render
         inline during execution via the plot specialist's direct tool path.
         """
-        from memframe.utils.plot_renderer import display_df
+        from memframe.core.table import TableData
+        from memframe.utils.plot_renderer import display_df, in_notebook
 
-        for df in self._session.results:
-            display_df(df)
+        for result in self._session.results:
+            if isinstance(result, TableData):
+                from memframe.utils.render import InlineTable, format_text_table
+
+                table = InlineTable(format_text_table(result))
+                if in_notebook():
+                    try:
+                        from IPython.display import display
+
+                        display(table)
+                    except Exception:
+                        pass
+                else:
+                    print(table)
+            else:
+                display_df(result)
 
     async def _execute_subqueries(self, head: SubQuery, base_ctx: str) -> None:
         """Walk the linked list.

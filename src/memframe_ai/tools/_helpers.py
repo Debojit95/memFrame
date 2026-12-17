@@ -1,6 +1,6 @@
 import json
 
-import pandas as pd
+from memframe.core.table import TableData
 
 
 def _jsonable(value):
@@ -16,10 +16,18 @@ def _jsonable(value):
         return str(value)
 
 
-def df_to_records(df: pd.DataFrame, session) -> list[dict]:
+def df_to_records(table, session) -> list[dict]:
     rows = session.settings.max_output_rows if session.settings else 20
     cols = session.settings.max_output_cols if session.settings else 20
-    return df.head(rows).iloc[:, :cols].to_dict(orient="records")
+    if isinstance(table, TableData):
+        return table.to_records(limit=rows, max_cols=cols)
+    return table.head(rows).iloc[:, :cols].to_dict(orient="records")
+
+
+def _is_result_table(value) -> bool:
+    return isinstance(value, TableData) or (
+        hasattr(value, "columns") and hasattr(value, "iloc")
+    )
 
 
 async def normalize(op_result: dict, session, *, include_result: bool = True, advance: bool = True) -> dict:
@@ -43,8 +51,8 @@ async def normalize(op_result: dict, session, *, include_result: bool = True, ad
         if key == "result":
             if not include_result:
                 continue
-            if isinstance(value, pd.DataFrame):
-                # ponytail: stash the FULL frame for the user (rendered inline
+            if _is_result_table(value):
+                # ponytail: stash the FULL table for the user (rendered inline
                 # + returned all rows). The model still gets only a capped
                 # sample via df_to_records below, so the LLM context stays small.
                 session.add_result(value)

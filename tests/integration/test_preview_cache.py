@@ -15,7 +15,7 @@ def _connect(backend_config, preview_rows, tmp_path):
         connection_params=params,
         deep_cache=True,
         preview_rows=preview_rows,
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     return mf
 
@@ -39,7 +39,8 @@ def test_sorting_ref_cache_survives_preview_change(backend_config, sample_df, tm
         second = SortingWrapper(ctx).sort_values(by="a", ascending=False)
         assert second["result_metadata"]["from_cache"] is True
         assert len(second["result"]) == len(sample_df)
-        assert second["result"]["a"].iloc[0] == max(sample_df["a"])
+        result = second["result"].to_pandas() if hasattr(second["result"], "to_pandas") else second["result"]
+        assert result["a"].iloc[0] == max(sample_df["a"])
         asyncio.run(mf.adelete_table(data_id=data_id))
     finally:
         asyncio.run(mf.aclose())

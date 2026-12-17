@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional, Union
 import traceback
 from datetime import datetime, timezone
 
-from memframe.core.analytix._fetch import fetch_df as _fetch_df_rows
+from memframe.core.analytix._fetch import fetch_table as _fetch_table
 from memframe.core.indexing import visible_columns
 from memframe.db_manager.adapters.base import DatabaseAdapter
 from memframe.utils.helper import SQLIdentifierSanitizer
@@ -71,7 +71,7 @@ class DataMergeOps:
         limit = getattr(self.db, "preview_rows", None)
         if limit:
             sql += f" LIMIT {int(limit)}"
-        return await _fetch_df_rows(self.db, sql)
+        return await _fetch_table(self.db, sql)
 
     async def _fetch_in_chunks(
         self,
@@ -97,13 +97,18 @@ class DataMergeOps:
             last_exc = None
             for qualified in _quals():
                 try:
-                    df = await _fetch_df_rows(self.db, 
+                    df = await _fetch_table(self.db, 
                         f"SELECT * FROM {qualified} LIMIT {chunk_size} OFFSET {offset}"
                     )
                     break
                 except Exception as exc:
                     # ponytail: only fall back on "table does not exist"
-                    if "does not exist" in str(exc).lower() or "not found" in str(exc).lower():
+                    message = str(exc).lower()
+                    if (
+                        "does not exist" in message
+                        or "not found" in message
+                        or "unknown table" in message
+                    ):
                         last_exc = exc
                         continue
                     raise

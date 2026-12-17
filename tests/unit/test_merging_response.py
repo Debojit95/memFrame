@@ -43,7 +43,7 @@ def _connect(deep_cache=None):
         connection_type="local",
         connection_params={"db_path": ":memory:"},
         deep_cache=deep_cache,
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     return mf
 

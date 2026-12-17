@@ -14,7 +14,7 @@ def grouped_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe
@@ -125,7 +125,7 @@ def _check(ctx, frame, group_cols, order_by, **params):
         )
     )
     assert response["is_error"] is False, response.get("error_message")
-    result = response["result"]
+    result = response["result"].to_pandas()
     alpha = WindowOps._alpha_from_params(
         params.get("com"), params.get("span"),
         params.get("halflife"), params.get("alpha"),
@@ -198,7 +198,7 @@ def test_grouped_ewm_order_none_uses_natural_group_order(grouped_context):
     )
     assert response["is_error"] is False, response.get("error_message")
     frame = frame.sort_values(["g", "o"]).reset_index(drop=True)
-    got = response["result"]
+    got = response["result"].to_pandas()
     for group in ("a", "b"):
         gmask = frame["g"] == group
         ggot = got.loc[got["g"] == group, "x_ewm_mean_by_g"].to_numpy()
@@ -220,7 +220,7 @@ def test_grouped_ewm_adjust_false_semantics(grouped_context):
         )
     )
     assert response["is_error"] is False, response.get("error_message")
-    result = response["result"].sort_values("o")
+    result = response["result"].to_pandas().sort_values("o")
     np.testing.assert_allclose(
         result["x_ewm_sum_by_g"], result["x_ewm_mean_by_g"], rtol=1e-12
     )
@@ -249,7 +249,7 @@ def test_grouped_ewm_null_decay_adjust_true(grouped_context):
         )
     )
     assert response["is_error"] is False, response.get("error_message")
-    result = response["result"].sort_values("o")
+    result = response["result"].to_pandas().sort_values("o")
     assert np.isnan(result["x_ewm_mean_by_g"].iloc[1])
     np.testing.assert_allclose(
         result["x_ewm_mean_by_g"].iloc[2], 28.0, rtol=1e-12

@@ -13,7 +13,7 @@ def ctx():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -72,7 +72,7 @@ def test_unique_index_rejects_duplicate_data():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         ctx = memframe.upload_df(
@@ -154,7 +154,7 @@ def test_async_twins():
         memframe = MemFrame(
             connection_type="local",
             connection_params={"db_path": ":memory:"},
-        )
+        renderer="pandas")
         await memframe.aconnect()
         try:
             ctx = await memframe.aupload_df(

@@ -3,9 +3,9 @@ from __future__ import annotations
 from typing import Any, List, Optional, Union
 from datetime import datetime, timezone
 
-import pandas as pd
 
-from memframe.core.analytix._fetch import fetch_df as _fetch_df_rows
+from memframe.core.table import TableData
+from memframe.core.analytix._fetch import fetch_table as _fetch_table
 from memframe.db_manager.adapters.base import DatabaseAdapter
 from memframe.utils.helper import SQLIdentifierSanitizer
 from memframe.core.indexing import assert_user_column
@@ -38,10 +38,10 @@ class ArithmeticOps:
     async def _fetchval(self, sql: str, *args):
         return await self.db.fetchval(sql, *args)
 
-    async def _fetch_data(self, table: str, schema: str, columns: list) -> pd.DataFrame:
+    async def _fetch_data(self, table: str, schema: str, columns: list) -> TableData:
         qualified = self._qualified_table(table, schema)
         if not columns:
-            return pd.DataFrame()
+            return TableData.empty_table([])
         sanitized = [
             SQLIdentifierSanitizer.sanitize(str(c), allow_qualified=False) for c in columns
         ]
@@ -50,7 +50,7 @@ class ArithmeticOps:
         limit = getattr(self.db, "preview_rows", None)
         if limit:
             sql += f" LIMIT {int(limit)}"
-        return await _fetch_df_rows(self.db, sql)
+        return await _fetch_table(self.db, sql)
 
     async def _get_column_type(self, table: str, schema: str, column: str) -> str:
         types = await self.db.get_column_types(table, schema)

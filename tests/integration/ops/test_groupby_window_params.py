@@ -158,7 +158,7 @@ def test_grouped_time_matrix(connected_memframe, backend_config):
                 group_cols="g", order_by="t",
             )
             got = (
-                response["result"]
+                response["result"].to_pandas()
                 .sort_values(["g", "t"], kind="mergesort")
                 .reset_index(drop=True)
             )
@@ -181,7 +181,7 @@ def test_grouped_time_closed_center(connected_memframe, backend_config):
                 group_cols="g", order_by="t", min_periods=1, **kwargs,
             )
             got = (
-                response["result"]
+                response["result"].to_pandas()
                 .sort_values(["g", "t"], kind="mergesort")
                 .reset_index(drop=True)
             )
@@ -199,7 +199,7 @@ def test_grouped_time_quantile_median_skew(connected_memframe, backend_config):
         group_cols="g", order_by="t", min_periods=1,
         func_kwargs={"quantile": {"interpolation": "nearest"}},
     )
-    got = response["result"].sort_values(
+    got = response["result"].to_pandas().sort_values(
         ["g", "t"], kind="mergesort"
     ).reset_index(drop=True)
     expected = h.pandas_grouped_time_quantile(
@@ -212,7 +212,7 @@ def test_grouped_time_quantile_median_skew(connected_memframe, backend_config):
             wrapper, column="x", window="3D", func=func,
             group_cols="g", order_by="t", min_periods=1,
         )
-        got = response["result"].sort_values(
+        got = response["result"].to_pandas().sort_values(
             ["g", "t"], kind="mergesort"
         ).reset_index(drop=True)
         expected = h.pandas_grouped_time(
@@ -232,7 +232,7 @@ def test_grouped_time_first_last_types(connected_memframe, backend_config):
             wrapper, column="d", window="3D", func=func,
             group_cols="g", order_by="t", min_periods=1,
         )
-        got = response["result"].sort_values(
+        got = response["result"].to_pandas().sort_values(
             ["g", "t"], kind="mergesort"
         ).reset_index(drop=True)
         column = h.column_of(response)
@@ -246,7 +246,7 @@ def test_grouped_time_first_last_types(connected_memframe, backend_config):
             wrapper, column="s", window="3D", func=func,
             group_cols="g", order_by="t", min_periods=1,
         )
-        got = response["result"].sort_values(
+        got = response["result"].to_pandas().sort_values(
             ["g", "t"], kind="mergesort"
         ).reset_index(drop=True)
         h.assert_texts(
@@ -428,7 +428,7 @@ def test_grouped_window_timedelta_and_offsets(connected_memframe, backend_config
             group_cols="g", order_by="t",
         )
         got = (
-            response["result"]
+            response["result"].to_pandas()
             .sort_values(["g", "t"], kind="mergesort")
             .reset_index(drop=True)
         )
@@ -461,7 +461,7 @@ def test_grouped_win_type_sweep(connected_memframe, backend_config):
                 win_type=win_type,
             )
             got = (
-                response["result"]
+                response["result"].to_pandas()
                 .sort_values(["g", "o"], kind="mergesort")
                 .reset_index(drop=True)
             )
@@ -491,7 +491,7 @@ def test_grouped_min_periods_time_default(connected_memframe, backend_config):
         group_cols="g", order_by="t",
     )
     got = (
-        response["result"]
+        response["result"].to_pandas()
         .sort_values(["g", "t"], kind="mergesort")
         .reset_index(drop=True)
     )

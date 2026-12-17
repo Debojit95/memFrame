@@ -100,16 +100,18 @@ Results that are not tied to a table are serialized into
 data_id, opidx, format, payload, created_at
 ```
 
-- DataFrame → `format='parquet'` (the index is preserved; correlation matrices
-  keep their row/column labels).
+- Table results → `format='arrow'` (Arrow IPC; index metadata and
+  correlation-matrix row/column labels are preserved). Legacy `parquet`
+  payloads are still decodable via PyArrow.
 - dict / list / scalar → `format='json'` with a typed envelope that preserves
   datetimes, dates, timedeltas, decimals, bytes, non-string dict keys, and NaN.
 
-A hit deserializes the payload and returns the original type. `describe`,
-`info`, `null_analysis`, `corr`, `cov`, and all scalar/dict/list stats use
-this path.
+A hit deserializes the payload as a renderer-neutral `TableData` and
+materializes it in the active `renderer` form (`InlineTable` preview text,
+`pandas.DataFrame`, or `polars.DataFrame`). `describe`, `info`,
+`null_analysis`, `corr`, `cov`, and all scalar/dict/list stats use this path.
 
-Actual payloads are capped at **64 MB encoded** (parquet for DataFrames, JSON
+Actual payloads are capped at **64 MB encoded** (Arrow IPC for tables, JSON
 for other types). Larger results are returned normally but are **not cached**;
 a repeat call simply re-executes. Use `preview_rows=N` to keep large results
 cacheable, or prefer operations that store a `ref` table.
@@ -127,15 +129,15 @@ the full table; only the returned view is capped.
 
 ### Chunked streaming cache hits
 
-Calls made with `chunk_size` return an **async iterator** of DataFrames (both
-from sync and async public API calls). Deep-cache hits keep that contract:
-the hit response carries `result=None`, `iterator`, and the requested
-`chunk_size`, and the iterator lazily pages the cached table/order result with
-`LIMIT/OFFSET` (or slices a cached `actual` DataFrame). Chunked results are
-streamed in full and are not truncated by `preview_rows`; non-chunked hits
-still return preview-capped DataFrames. The cache envelope no longer stores
-the cold-call generator object, and older entries with a serialized iterator
-are sanitized on replay.
+Calls made with `chunk_size` return an **async iterator** of tables in the
+active renderer's form (both from sync and async public API calls).
+Deep-cache hits keep that contract: the hit response carries `result=None`,
+`iterator`, and the requested `chunk_size`, and the iterator lazily pages the
+cached table/order result with `LIMIT/OFFSET` (or slices a cached `actual`
+table). Chunked results are streamed in full and are not truncated by
+`preview_rows`; non-chunked hits still return preview-capped results. The
+cache envelope no longer stores the cold-call generator object, and older
+entries with a serialized iterator are sanitized on replay.
 
 ## Validity
 

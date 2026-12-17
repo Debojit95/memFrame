@@ -252,7 +252,7 @@ method) returns the raw operation envelope:
 {
     "is_error": False,
     "message": "Group-by aggregation on ['sales']",
-    "result": <pandas.DataFrame>,
+    "result": <TableData>,
     "new_table": "ab12CD__op_1",
     "new_columns": ["sales_sum", "sales_mean"],
     "group_cols": ["region"],

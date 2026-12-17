@@ -19,7 +19,7 @@ def filtering_context_deep():
         connection_type="local",
         connection_params={"db_path": ":memory:"},
         deep_cache=True,
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -35,7 +35,7 @@ def filtering_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -66,8 +66,8 @@ def test_filter_predicate_object_numeric(filtering_context):
 
     assert response["is_error"] is False
     assert response["error_message"] is None
-    assert isinstance(response["result"], pd.DataFrame)
-    assert response["result"]["val_a"].tolist() == [30, 40, 50]
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
+    assert response["result"].to_pandas()["val_a"].tolist() == [30, 40, 50]
     assert response["new_table"]
     assert response["where_clause"]
     assert response["params"] == [25]
@@ -77,21 +77,21 @@ def test_filter_string_expression_column_vs_column(filtering_context):
     response = FilteringWrapper(filtering_context).filter("val_a >= val_b")
 
     assert response["is_error"] is False
-    assert response["result"]["val_a"].tolist() == [10, 30, 40]
+    assert response["result"].to_pandas()["val_a"].tolist() == [10, 30, 40]
 
 
 def test_filter_categorical_eq_and_contains(filtering_context):
     response = FilteringWrapper(filtering_context).filter(F.cat.eq("cat", "X"))
 
     assert response["is_error"] is False
-    assert response["result"]["cat"].tolist() == ["X"]
+    assert response["result"].to_pandas()["cat"].tolist() == ["X"]
 
     response = FilteringWrapper(filtering_context).filter(
         F.cat.contains("cat", "Y")
     )
 
     assert response["is_error"] is False
-    assert response["result"]["cat"].tolist() == ["Y"]
+    assert response["result"].to_pandas()["cat"].tolist() == ["Y"]
 
 
 def test_filter_datetime_after_and_between(filtering_context):
@@ -100,14 +100,14 @@ def test_filter_datetime_after_and_between(filtering_context):
     )
 
     assert response["is_error"] is False
-    assert response["result"]["val_a"].tolist() == [30, 40]
+    assert response["result"].to_pandas()["val_a"].tolist() == [30, 40]
 
     response = FilteringWrapper(filtering_context).filter(
         F.time.between("date", "2023-01-15", "2023-03-15")
     )
 
     assert response["is_error"] is False
-    assert response["result"]["val_a"].tolist() == [20, 30]
+    assert response["result"].to_pandas()["val_a"].tolist() == [20, 30]
 
 
 def test_filter_logical_combinations(filtering_context):
@@ -117,21 +117,21 @@ def test_filter_logical_combinations(filtering_context):
 
     assert response["is_error"] is False
     # ponytail: row 5 (cat None) is excluded — NULL != 'Y' is NULL, not true.
-    assert response["result"]["val_a"].tolist() == [30, 40]
+    assert response["result"].to_pandas()["val_a"].tolist() == [30, 40]
 
     response = FilteringWrapper(filtering_context).filter(
         F.num.lt("val_a", 20) | F.num.gt("val_a", 40)
     )
 
     assert response["is_error"] is False
-    assert response["result"]["val_a"].tolist() == [10, 50]
+    assert response["result"].to_pandas()["val_a"].tolist() == [10, 50]
 
     response = FilteringWrapper(filtering_context).filter(
         ~F.num.gte("val_a", 50)
     )
 
     assert response["is_error"] is False
-    assert response["result"]["val_a"].tolist() == [10, 20, 30, 40]
+    assert response["result"].to_pandas()["val_a"].tolist() == [10, 20, 30, 40]
 
 
 def test_filter_column_subset(filtering_context):
@@ -140,8 +140,8 @@ def test_filter_column_subset(filtering_context):
     )
 
     assert response["is_error"] is False
-    assert list(response["result"].columns) == ["val_a", "cat"]
-    assert response["result"]["val_a"].tolist() == [40, 50]
+    assert list(response["result"].to_pandas().columns) == ["val_a", "cat"]
+    assert response["result"].to_pandas()["val_a"].tolist() == [40, 50]
 
 
 def test_filter_chunk_iterator(filtering_context_deep):
@@ -154,7 +154,10 @@ def test_filter_chunk_iterator(filtering_context_deep):
     assert response["new_table"]
 
     chunks = asyncio.run(_collect(response["iterator"]))
-    combined = pd.concat(chunks, ignore_index=True)
+    combined = pd.concat(
+        [chunk.to_pandas() if hasattr(chunk, "to_pandas") else chunk for chunk in chunks],
+        ignore_index=True,
+    )
     assert combined["val_a"].tolist() == [20, 30, 40, 50]
 
 
@@ -202,7 +205,7 @@ def test_filter_categorical_in_clause(filtering_context):
     )
 
     assert response["is_error"] is False
-    assert sorted(response["result"]["cat"].tolist()) == ["X", "Z"]
+    assert sorted(response["result"].to_pandas()["cat"].tolist()) == ["X", "Z"]
 
 
 def test_filter_flag_assignment_uses_target_name(filtering_context):

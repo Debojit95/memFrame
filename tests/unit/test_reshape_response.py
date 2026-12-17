@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from memframe.core.analytix.reshape import ReshapingOps
+from memframe.core.table import TableData
 from memframe.client import MemFrame
 from memframe.wrappers.analytix.reshape import ReshapingWrapper
 
@@ -13,7 +14,7 @@ def reshape_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -37,7 +38,7 @@ def reshape_deep_context():
         connection_type="local",
         connection_params={"db_path": ":memory:"},
         deep_cache=True,
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -60,7 +61,7 @@ def pivot_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -81,7 +82,7 @@ def test_reshape_explode(reshape_context):
     response = ReshapingWrapper(reshape_context).explode(column="tags")
     assert response["is_error"] is False
     assert response["new_table"]
-    result = response["result"]
+    result = response["result"].to_pandas()
     assert isinstance(result, pd.DataFrame)
     # '[a, b]' -> a, b; 'c' -> c; None -> no rows
     assert len(result) == 3
@@ -94,7 +95,7 @@ def test_reshape_melt(reshape_context):
     )
     assert response["is_error"] is False
     assert response["new_table"]
-    result = response["result"]
+    result = response["result"].to_pandas()
     assert list(result.columns) == ["id", "variable", "value"]
     assert len(result) == 3
     assert result["value"].tolist() == [10.0, 20.0, 30.0]
@@ -108,7 +109,7 @@ def test_reshape_melt_async(reshape_context):
 
     response = asyncio.run(_run())
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_reshape_pivot(pivot_context):
@@ -117,7 +118,7 @@ def test_reshape_pivot(pivot_context):
     )
     assert response["is_error"] is False
     assert response["new_table"]
-    result = response["result"]
+    result = response["result"].to_pandas()
     assert "val_x" in result.columns
     assert "val_y" in result.columns
     row = result[result["id"] == 1].iloc[0]
@@ -138,7 +139,7 @@ def test_reshape_pivot_table(reshape_context):
         index="grp", values="val"
     )
     assert response["is_error"] is False
-    result = response["result"]
+    result = response["result"].to_pandas()
     assert list(result.columns) == ["grp", "val"]
     by_grp = dict(zip(result["grp"], result["val"]))
     assert by_grp["x"] == pytest.approx(15.0)
@@ -156,7 +157,7 @@ def test_reshape_crosstab(reshape_context):
         index="grp", columns="grp"
     )
     assert response["is_error"] is False
-    result = response["result"]
+    result = response["result"].to_pandas()
     assert "count_x" in result.columns
     assert "count_y" in result.columns
     by_grp = result.set_index("grp").to_dict(orient="index")
@@ -169,7 +170,7 @@ def test_reshape_crosstab_margins(reshape_context):
         index="grp", columns="grp", margins=True
     )
     assert response["is_error"] is False
-    result = response["result"]
+    result = response["result"].to_pandas()
     assert "All" in result["grp"].tolist()
     assert len(result) == 3
     margin = result[result["grp"] == "All"].iloc[0]
@@ -203,8 +204,8 @@ def test_reshape_chunked_iterator_roundtrip(reshape_deep_context):
     async def _collect():
         chunks = []
         async for chunk in response["iterator"]:
-            assert isinstance(chunk, pd.DataFrame)
-            chunks.append(chunk)
+            assert isinstance(chunk, TableData)
+            chunks.append(chunk.to_pandas())
         return pd.concat(chunks, ignore_index=True) if chunks else pd.DataFrame()
 
     full = asyncio.run(_collect())
@@ -214,14 +215,14 @@ def test_reshape_chunked_iterator_roundtrip(reshape_deep_context):
     )
     pd.testing.assert_frame_equal(
         full.sort_values("id").reset_index(drop=True),
-        expected["result"].sort_values("id").reset_index(drop=True),
+        expected["result"].to_pandas().sort_values("id").reset_index(drop=True),
     )
 
 
 def test_reshape_transpose(reshape_context):
     response = ReshapingWrapper(reshape_context).transpose()
     assert response["is_error"] is False
-    result = response["result"]
+    result = response["result"].to_pandas()
     assert "column_name" in result.columns
     assert set(result["column_name"].tolist()) == {"id", "tags", "grp", "val"}
 
@@ -229,7 +230,7 @@ def test_reshape_transpose(reshape_context):
 def test_reshape_rank(reshape_context):
     response = ReshapingWrapper(reshape_context).rank(columns="val")
     assert response["is_error"] is False
-    result = response["result"]
+    result = response["result"].to_pandas()
     assert "val_rank" in result.columns
     by_val = dict(zip(result["val"], result["val_rank"]))
     assert by_val[10.0] == pytest.approx(1.0)
@@ -250,7 +251,7 @@ def test_reshape_groupby_rank(reshape_context):
         groupby="grp", columns="val"
     )
     assert response["is_error"] is False
-    result = response["result"]
+    result = response["result"].to_pandas()
     assert "val_rank" in result.columns
     rows = result.set_index("val")["val_rank"].to_dict()
     assert rows[10.0] == pytest.approx(1.0)
@@ -289,7 +290,7 @@ def test_reshape_core_failure():
 
 
 def test_reshape_context_public_api():
-    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         ctx = memframe.upload_df(

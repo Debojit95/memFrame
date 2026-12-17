@@ -13,7 +13,7 @@ def window_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe
@@ -28,7 +28,7 @@ def _upload(ctx, frame, name):
 def _run(wrapper, method, column, **kwargs):
     response = getattr(wrapper, method)(column=column, **kwargs)
     assert response["is_error"] is False, response.get("error_message")
-    return response["result"]
+    return response["result"].to_pandas()
 
 
 def _frame():

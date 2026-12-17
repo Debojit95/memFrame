@@ -13,7 +13,8 @@ import json
 from typing import Any, Dict, Iterable, List, Optional
 
 from memframe.core.indexing import MF_IDX
-from memframe.core.analytix._fetch import fetch_df as _fetch_df_rows
+from memframe.core.table import TableData
+from memframe.core.analytix._fetch import fetch_table as _fetch_table
 from memframe.core.ingestion.datatype_detector import Backend
 from memframe.utils.helper import SQLIdentifierSanitizer
 
@@ -245,11 +246,10 @@ async def publish_row_aligned(
         result["order_kind"] = "mf_idx"
         df = result.get("result")
         if (
-            df is not None
-            and hasattr(df, "columns")
+            isinstance(df, TableData)
             and all(c in df.columns for c in cols)
         ):
-            result["result"] = df[cols].reset_index(drop=True)
+            result["result"] = df.select(cols)
         return result
 
     wide = result.get("new_table")
@@ -288,8 +288,7 @@ async def publish_row_aligned(
     # Replay always uses _mf_idx order, so make the live preview match it.
     df = result.get("result")
     if (
-        df is not None
-        and hasattr(df, "columns")
+        isinstance(df, TableData)
         and len(df)
         and not result.get("preview_ordered")
     ):
@@ -300,17 +299,16 @@ async def publish_row_aligned(
             )
             if getattr(ops.db, "preview_rows", None):
                 idx_sql += f" LIMIT {len(df)}"
-            idx_df = await _fetch_df_rows(ops.db, idx_sql)
+            idx_df = await _fetch_table(ops.db, idx_sql)
             order = (
-                idx_df[MF_IDX].tolist()
+                idx_df.column(MF_IDX)
                 if MF_IDX in idx_df.columns else []
             )
             if len(order) == len(df):
                 result["result"] = (
-                    df.assign(__mf_order=order)
-                    .sort_values("__mf_order")
-                    .drop(columns="__mf_order")
-                    .reset_index(drop=True)
+                    df.with_column("__mf_order", order)
+                    .sort_by("__mf_order")
+                    .drop_columns(["__mf_order"])
                 )
         except Exception:
             pass
@@ -343,6 +341,6 @@ async def publish_row_aligned(
     # Make the first response match the cached replay order:
     # involved columns first, then generated columns.
     df = result.get("result")
-    if df is not None and hasattr(df, "columns") and all(c in df.columns for c in cols):
-        result["result"] = df[cols].reset_index(drop=True)
+    if isinstance(df, TableData) and all(c in df.columns for c in cols):
+        result["result"] = df.select(cols)
     return result

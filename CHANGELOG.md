@@ -6,6 +6,29 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-12-17
+
+### Changed
+- **Breaking: `renderer="inline"` now returns a plain-text preview table.**
+  The default renderer produces an ASCII keyboard-symbol table (`+`, `-`, `|`)
+  as an `InlineTable` (`str` subclass) that prints directly in terminals and
+  renders as monospace `<pre>` text in Jupyter. It is preview-only and does not
+  expose DataFrame methods/indexing/chaining; use `renderer="pandas"` or
+  `renderer="polars"` for programmatic result objects. Column assignment
+  (`ctx["col"] = ctx.op(...)`) still works in every mode. Non-table results
+  remain unchanged.
+- **Renderer-neutral operations and caching**: table operations construct a
+  canonical Arrow-backed `TableData` instead of pandas DataFrames; cache refs
+  and actual payloads (Arrow IPC) store neutral tables and materialize in the
+  active renderer's form on replay, including chunked iterators. Inline
+  operation/cache paths avoid pandas conversion; `retrieve_operation` honors
+  the active renderer too.
+- **JSON-shaped uploads through `memFrame(data=...)`**: dict/list inputs route
+  through the Arrow upload path instead of constructing a pandas DataFrame.
+- `polars` is now a core dependency installed with `memframe`; the separate
+  `memframe[polars]` extra is removed and `renderer="polars"` works out of the
+  box.
+
 ### Fixed
 - Cached `chunk_size` calls now return async iterators again, matching cold
   calls. Streaming hits lazily page the cached ref/order table (or slice
@@ -30,7 +53,7 @@ to [Semantic Versioning](https://semver.org/).
   table into the client. `columns`, `dtype`, and `dtypes` are applied in SQL.
 - **Configurable table renderer**: `MemFrame(renderer="inline" | "pandas" |
   "polars")`. `inline` (default) and `pandas` return pandas DataFrames;
-  `polars` returns polars DataFrames (install with `memframe[polars]`). Only
+  `polars` returns polars DataFrames. Only
   top-level table results are converted — scalars, lists, dicts, Series, and
   figures are unchanged — and cache hits are converted on replay.
 
@@ -59,7 +82,7 @@ to [Semantic Versioning](https://semver.org/).
   comparison, cumulative, datetime, window, transform, grouped operations, and
   insert now use `ctx["name"] = ...` instead of a `result` variable.
 - **JSON upload, renderer, cache, and memory docs**: new documentation for
-  `upload_json` shapes, the `renderer` option and `polars` extra, preview-aware
+  `upload_json` shapes, the `renderer` option, preview-aware
   cache replay, server-side dataset copies, streaming uploads, and the 64 MB
   deep-cache payload cap.
 - **Index benefits walkthrough**: `docs/api/index-benefits.md` is now a

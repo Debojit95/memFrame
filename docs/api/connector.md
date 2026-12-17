@@ -120,9 +120,9 @@ mf = MemFrame(
 )
 ```
 
-The default is the full result frame. Set `preview_rows=N` to cap large
-results for dashboards and benchmarks where scanning millions of rows into
-pandas is not needed; the source and cache still hold every row.
+The default is the full result. Set `preview_rows=N` to cap large
+results for dashboards and benchmarks where materialising millions of rows is
+not needed; the source and cache still hold every row.
 
 ## Result renderer
 
@@ -131,13 +131,31 @@ operations:
 
 | Value | Table `result` | Notes |
 | --- | --- | --- |
-| `"inline"` (default) | `pandas.DataFrame` | Notebooks render it natively; no extra display side effect. |
-| `"pandas"` | `pandas.DataFrame` | Same behaviour as `inline`. |
-| `"polars"` | `polars.DataFrame` | Requires `pip install "memframe[polars]"`. |
+| `"inline"` (default) | `InlineTable` (plain-text `str` subclass) | ASCII keyboard-symbol preview table (`+`, `-`, `\|`) that prints directly in a terminal and renders in a monospace `<pre>` block in Jupyter. Preview only — no DataFrame API, indexing, or chaining. |
+| `"pandas"` | `pandas.DataFrame` | For programmatic DataFrame work (indexing, chaining, joins, exports). |
+| `"polars"` | `polars.DataFrame` | Bundled with memframe; for programmatic polars work. |
 
-Only `result` values that are tables are converted. Scalars, lists, dicts,
-Series, and plotly figures are returned unchanged. Cache hits are converted on
-replay, and `ctx["col"] = ctx.<op>(...)` keeps working in every mode.
+Only `result` values that are tables are affected. Scalars, lists, dicts,
+Series, and plotly figures are returned unchanged. Cache entries store
+renderer-neutral Arrow tables and are materialized in the active renderer's
+form on replay, including chunked iterators. Column assignment keeps working
+in every mode (`ctx["col"] = ctx.<op>(...)`).
+
+With `"inline"`, use the result for preview/display only — it is not a
+DataFrame:
+
+```python
+mf = MemFrame(
+    connection_type="local",
+    connection_params={"db_path": "memframe.duckdb"},
+)
+
+ctx = mf.upload_df(frame, filename="customers")
+print(ctx.head())     # plain keyboard-symbol table
+out = ctx.shape       # tuple, unchanged
+```
+
+For programmatic work use `renderer="pandas"` or `renderer="polars"`:
 
 ```python
 mf = MemFrame(
@@ -148,7 +166,6 @@ mf = MemFrame(
 
 ctx = mf.upload_df(frame, filename="customers")
 out = ctx.head()      # polars.DataFrame
-out = ctx.shape       # tuple, unchanged
 ```
 
 ## PostgreSQL
@@ -227,7 +244,7 @@ These are passed to `MemFrame(...)` directly, outside `connection_params`:
 | --- | --- | --- | --- |
 | `preview_rows` | `int` or `None` | `None` (full) | Cap the rows materialised into `result` for row-returning operations; the source (and cache ref) still holds every row. See [Result previews](#result-previews). |
 | `deep_cache` | `bool` or `None` | `None` | Force the deep-cache streaming path for cached results. |
-| `renderer` | `str` | `"inline"` | Table result form: `"inline"`/`"pandas"` return a pandas DataFrame, `"polars"` returns a polars DataFrame. Non-table results are unchanged. See [Result renderer](#result-renderer). |
+| `renderer` | `str` | `"inline"` | Table result form: `"inline"` returns a plain-text ASCII preview table (`str` subclass, preview only, terminal/Jupyter), `"pandas"` returns a `pandas.DataFrame`, `"polars"` returns a `polars.DataFrame`. Non-table results are unchanged. See [Result renderer](#result-renderer). |
 
 ## Connection Lifecycle
 

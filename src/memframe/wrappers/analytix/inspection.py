@@ -4,7 +4,6 @@ import logging
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 import numpy as np
-import pandas as pd
 
 if TYPE_CHECKING:
     pass
@@ -288,13 +287,11 @@ class TableOpsWrapper(TableOpsOrchestrator):
                 "Sets are unordered; pass a list, tuple, or pandas Series"
             )
         if isinstance(value, (list, tuple)):
-            # Convert before the orchestrator so the cache signature is a
-            # compact content hash instead of a multi-megabyte JSON array.
-            value = pd.Series(list(value))
+            value = list(value)
         elif isinstance(value, np.ndarray):
             if value.ndim != 1:
                 return fail("Only 1-D arrays are supported")
-            value = pd.Series(value)
+            value = value.tolist()
         return await super().insert(
             column=column,
             value=value,

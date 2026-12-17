@@ -13,7 +13,7 @@ def grouped_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe
@@ -27,7 +27,7 @@ def _upload(ctx, frame, name):
 
 def _result(response):
     assert response["is_error"] is False, response.get("error_message")
-    return response["result"]
+    return response["result"].to_pandas()
 
 
 def _pandas_expected(frame, func, window=None, min_periods=1, order_by="o"):

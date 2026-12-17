@@ -112,7 +112,7 @@ async def _run_upload_test(
     connection_type: str,
     connection_params: Dict[str, Any],
 ) -> None:
-    mf = MemFrame(connection_type=connection_type, connection_params=connection_params)
+    mf = MemFrame(connection_type=connection_type, connection_params=connection_params, renderer="pandas")
     await mf.aconnect()
 
     try:
@@ -177,7 +177,7 @@ async def _upload_and_column_types(
 ) -> Dict[str, str]:
     import tempfile
 
-    mf = MemFrame(connection_type="local", connection_params=connection_params)
+    mf = MemFrame(connection_type="local", connection_params=connection_params, renderer="pandas")
     await mf.aconnect()
     try:
         if csv_content is not None:

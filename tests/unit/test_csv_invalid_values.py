@@ -27,7 +27,7 @@ def _count(m, sql):
 def test_csv_invalid_value_does_not_fail_upload(tmp_path):
     _write_csv(tmp_path / "bad.csv")
 
-    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     try:
         asyncio.run(m.aconnect())
         ctx = asyncio.run(m.aupload_csv(str(tmp_path / "bad.csv")))
@@ -45,7 +45,7 @@ def test_csv_fallback_preserves_unparseable_value_as_text(tmp_path, monkeypatch)
 
     monkeypatch.setattr(CsvUploadStrategy, "_infer_types_from_csv", boom)
 
-    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     try:
         asyncio.run(m.aconnect())
         ctx = asyncio.run(m.aupload_csv(str(tmp_path / "bad.csv")))

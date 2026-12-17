@@ -47,7 +47,7 @@ def docs_ctx():
     mf = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     mf.connect()
     try:
         yield mf.DataFrame(

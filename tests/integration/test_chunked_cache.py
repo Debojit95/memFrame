@@ -20,7 +20,7 @@ def test_chunked_cache_hits_return_iterators(backend_config, sample_df):
         connection_type=backend_config["connection_type"],
         connection_params=dict(backend_config.get("params", {})),
         deep_cache=True,
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         ctx = mf.upload_df(

@@ -11,7 +11,7 @@ from memframe.db_manager.ops import OpsMixin
 from memframe.db_manager.setup import DatabaseBackend
 from memframe.exceptions import ConnectionNotReady, ConfigurationError
 from memframe.utils.async_sync import async_to_sync
-from memframe.utils.render import require_polars, validate_renderer
+from memframe.utils.render import validate_renderer
 from memframe.utils.json_table import json_to_arrow, select_arrow_columns
 
 logger = logging.getLogger("memFrame")
@@ -57,8 +57,6 @@ class MemFrame(ContextManager, OpsMixin):
         renderer: str = "inline",
     ):
         renderer = validate_renderer(renderer)
-        if renderer == "polars":
-            require_polars()
         super().__init__(self)
         if preview_rows is not None:
             preview_rows = int(preview_rows)
@@ -285,10 +283,9 @@ class MemFrame(ContextManager, OpsMixin):
             data_id = None
         if data is not None:
             if isinstance(data, pd.DataFrame):
-                df = data
+                uploaded = self.upload_df(data)
             else:
-                df = pd.DataFrame(data, columns=columns)
-            uploaded = self.upload_df(df)
+                uploaded = self.upload_json(data, columns=columns)
             if isinstance(uploaded, ContextManager):
                 return uploaded
             data_id = uploaded

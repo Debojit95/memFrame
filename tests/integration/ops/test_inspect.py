@@ -271,7 +271,7 @@ def connected_memframe(backend_config) -> MemFrame:
     mf = MemFrame(
         connection_type=backend_config["connection_type"],
         connection_params=backend_config.get("params", {}),
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         yield mf
@@ -320,12 +320,16 @@ def get_result_df(result: Any) -> pd.DataFrame:
                 inner = result[key]
                 if isinstance(inner, pd.DataFrame):
                     return inner
+                if hasattr(inner, "to_pandas"):
+                    return inner.to_pandas()
                 if isinstance(inner, dict):
-                    # Try deeper (e.g. rename returns {'result': {'result': DataFrame}})
-                    if "result" in inner and isinstance(inner["result"], pd.DataFrame):
-                        return inner["result"]
-                    if "data" in inner and isinstance(inner["data"], pd.DataFrame):
-                        return inner["data"]
+                    # Try deeper (e.g. rename returns {'result': {'result': TableData}})
+                    for inner_key in ("result", "data"):
+                        nested = inner.get(inner_key)
+                        if isinstance(nested, pd.DataFrame):
+                            return nested
+                        if hasattr(nested, "to_pandas"):
+                            return nested.to_pandas()
         # If the result itself looks like a table (has 'column_name' etc.), 
         # we cannot extract a DataFrame easily; raise
         raise AssertionError(f"Cannot extract DataFrame from dict: {list(result.keys())}")

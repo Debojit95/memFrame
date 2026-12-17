@@ -1,9 +1,9 @@
 from typing import Any, Dict, List, Optional, Union
 import traceback
 from datetime import datetime, timezone
-import pandas as pd
 
-from memframe.core.analytix._fetch import fetch_df as _fetch_df_rows
+from memframe.core.table import TableData
+from memframe.core.analytix._fetch import fetch_table as _fetch_table
 from memframe.db_manager.adapters.base import DatabaseAdapter
 from memframe.db_manager.adapters.duckdb import DuckDBAdapter
 from memframe.db_manager.adapters.postgresql import PostgresAdapter
@@ -40,7 +40,7 @@ class ComparisonOps:
     async def _fetch(self, sql: str, *args):
         return await self.db.fetch(sql, *args)
 
-    async def _fetch_data(self, table: str, schema: str, columns: Union[str, List[str]] = "*") -> pd.DataFrame:
+    async def _fetch_data(self, table: str, schema: str, columns: Union[str, List[str]] = "*") -> TableData:
         qualified = self._qualified_table(table, schema)
         if columns == "*":
             col_clause = "*"
@@ -51,7 +51,7 @@ class ComparisonOps:
         limit = getattr(self.db, "preview_rows", None)
         if limit:
             sql += f" LIMIT {int(limit)}"
-        return await _fetch_df_rows(self.db, sql)
+        return await _fetch_table(self.db, sql)
 
     async def _get_column_type(self, table: str, schema: str, column: str) -> str:
         types = await self.db.get_column_types(table, schema)
@@ -166,7 +166,7 @@ class ComparisonOps:
         )
 
     def _success_response(
-        self, message: str, sample_df: pd.DataFrame, **extra
+        self, message: str, sample_df: TableData, **extra
     ) -> Dict[str, Any]:
         return {
             "is_error": False,
@@ -244,11 +244,7 @@ class ComparisonOps:
                 columns=[safe_col1, safe_col2, safe_new, MF_IDX],
             )
             if MF_IDX in sample.columns:
-                sample = (
-                    sample.sort_values(MF_IDX)
-                    .drop(columns=[MF_IDX])
-                    .reset_index(drop=True)
-                )
+                sample = sample.sort_by(MF_IDX).drop_columns([MF_IDX])
 
             result_cols = [safe_col1, safe_col2, safe_new]
             return self._success_response(

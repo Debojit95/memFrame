@@ -14,7 +14,7 @@ def ctx():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe
@@ -36,7 +36,7 @@ def _rolling(wrapper, column, window, func, **kwargs):
         column=column, window=window, func=func, order_by="o", **kwargs
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    return response["result"]
+    return response["result"].to_pandas()
 
 
 def _pandas_rolling(frame, func, window, min_periods):
@@ -118,7 +118,7 @@ def test_grouped_rolling_min_periods_matches_pandas(ctx):
     for min_periods in (None, 1, 2):
         response = asyncio.run(_run(min_periods))
         assert response["is_error"] is False, response.get("failed_funcs")
-        got = response["result"].sort_values(["g", "o"]).reset_index(drop=True)
+        got = response["result"].to_pandas().sort_values(["g", "o"]).reset_index(drop=True)
 
         pandas_min = 3 if min_periods is None else min_periods
         expected = (
@@ -149,7 +149,7 @@ def test_rolling_center_closed_matches_pandas(ctx, window, center, closed):
             min_periods=1, center=center, closed=closed,
         )
         assert response["is_error"] is False, response.get("failed_funcs")
-        got = response["result"].sort_values("o")
+        got = response["result"].to_pandas().sort_values("o")
         column = [c for c in got.columns if c.startswith("x_rolling")][0]
 
         roll = frame["x"].rolling(
@@ -232,7 +232,7 @@ def test_grouped_rolling_center_closed_matches_pandas(ctx, center, closed):
         )
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values(["g", "o"]).reset_index(drop=True)
+    got = response["result"].to_pandas().sort_values(["g", "o"]).reset_index(drop=True)
 
     expected = (
         frame.sort_values("o", kind="mergesort")
@@ -275,7 +275,7 @@ def test_rolling_ddof_matches_pandas(ctx, func, ddof):
         func_kwargs={func: {"ddof": ddof}},
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("o")
+    got = response["result"].to_pandas().sort_values("o")
     column = [c for c in got.columns if c.startswith("x_rolling")][0]
 
     expected = getattr(
@@ -299,7 +299,7 @@ def test_expanding_ddof_matches_pandas(ctx, func):
             func_kwargs={func: {"ddof": ddof}},
         )
         assert response["is_error"] is False, response.get("failed_funcs")
-        got = response["result"].sort_values("o")
+        got = response["result"].to_pandas().sort_values("o")
         column = [c for c in got.columns if c.startswith("x_expanding")][0]
         expected = getattr(frame["x"].expanding(min_periods=1), func)(
             ddof=ddof
@@ -330,7 +330,7 @@ def test_rolling_rank_params_match_pandas(ctx, method, ascending, pct):
         },
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("o")
+    got = response["result"].to_pandas().sort_values("o")
     column = [c for c in got.columns if "rank" in c][0]
     expected = frame["x"].rolling(3, min_periods=1).rank(
         method=method, ascending=ascending, pct=pct
@@ -355,7 +355,7 @@ def test_rolling_rank_first_and_dense(ctx):
             func_kwargs={"rank": {"method": method}},
         )
         assert response["is_error"] is False, response.get("failed_funcs")
-        got = response["result"].sort_values("o")
+        got = response["result"].to_pandas().sort_values("o")
         column = [c for c in got.columns if "rank" in c][0]
         np.testing.assert_allclose(
             got[column].to_numpy(dtype=float), expected, rtol=1e-12,
@@ -378,7 +378,7 @@ def test_rolling_and_expanding_median_match_pandas(ctx):
 
     response = wrapper.expanding(column="x", func="median", order_by="o")
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("o")
+    got = response["result"].to_pandas().sort_values("o")
     np.testing.assert_allclose(
         got["x_expanding_median"].to_numpy(dtype=float),
         values.expanding().median().to_numpy(),
@@ -408,7 +408,7 @@ def test_grouped_median_ddof_and_rank(ctx):
 
     response = asyncio.run(_run("median"))
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values(["g", "o"])
+    got = response["result"].to_pandas().sort_values(["g", "o"])
     np.testing.assert_allclose(
         got["x_rolling_median_w3_by_g"].to_numpy(dtype=float),
         grouped.rolling(3, min_periods=1).median().to_numpy(),
@@ -417,7 +417,7 @@ def test_grouped_median_ddof_and_rank(ctx):
 
     response = asyncio.run(_run("std", ddof=0))
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values(["g", "o"])
+    got = response["result"].to_pandas().sort_values(["g", "o"])
     np.testing.assert_allclose(
         got["x_rolling_std_w3_by_g"].to_numpy(dtype=float),
         grouped.rolling(3, min_periods=1).std(ddof=0).to_numpy(),
@@ -426,7 +426,7 @@ def test_grouped_median_ddof_and_rank(ctx):
 
     response = asyncio.run(_run("rank", method="average"))
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values(["g", "o"])
+    got = response["result"].to_pandas().sort_values(["g", "o"])
     np.testing.assert_allclose(
         got["x_rolling_rank_w3_by_g"].to_numpy(dtype=float),
         grouped.rolling(3, min_periods=1).rank().to_numpy(),
@@ -443,7 +443,7 @@ def test_quantile_interpolation_default_and_unsupported(ctx):
         q=0.25, func_kwargs={"quantile": {"interpolation": "linear"}},
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("o")
+    got = response["result"].to_pandas().sort_values("o")
     np.testing.assert_allclose(
         got["x_rolling_q0.25_w3"].to_numpy(dtype=float),
         frame["x"].rolling(3).quantile(0.25).to_numpy(),
@@ -455,7 +455,7 @@ def test_quantile_interpolation_default_and_unsupported(ctx):
         func_kwargs={"quantile": {"interpolation": "lower"}},
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("o")
+    got = response["result"].to_pandas().sort_values("o")
     np.testing.assert_allclose(
         got["x_rolling_q0.25_w3"].to_numpy(dtype=float)
         if "x_rolling_q0.25_w3" in got.columns

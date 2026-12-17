@@ -5,13 +5,14 @@ import asyncio
 import pandas as pd
 import pytest
 
+from memframe.core.table import TableData
 from memframe.cache import record_call
 from memframe.client import MemFrame
 
 
 @pytest.fixture
 def mf():
-    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(m.aconnect())
     try:
         yield m
@@ -107,7 +108,7 @@ class DeepOps:
     @record_call(deep_cache=True)
     async def do(self, i):
         await asyncio.sleep(0)
-        return {"is_error": False, "result": pd.DataFrame({"n": [i]}), "n": i}
+        return {"is_error": False, "result": TableData.from_records([{"n": i}]), "n": i}
 
 
 class CanonicalOps:
@@ -121,7 +122,7 @@ class CanonicalOps:
     @record_call(deep_cache=True)
     async def do(self, a, b=2):
         self.calls += 1
-        return {"is_error": False, "result": pd.DataFrame({"n": [a + b]})}
+        return {"is_error": False, "result": TableData.from_records([{"n": a + b}])}
 
 
 class TestCanonicalKey:
@@ -132,9 +133,9 @@ class TestCanonicalKey:
         second = asyncio.run(ops.do(a=1, b=3))
         third = asyncio.run(ops.do(1))
 
-        assert first["result"]["n"].tolist() == [4]
+        assert first["result"].to_pandas()["n"].tolist() == [4]
         assert second["result_metadata"]["from_cache"] is True
-        assert third["result"]["n"].tolist() == [3]
+        assert third["result"].to_pandas()["n"].tolist() == [3]
         assert ops.calls == 2  # 1+3 and 1+2 are distinct logical calls
 
 
@@ -149,7 +150,7 @@ class MetadataOps:
     async def do(self, i):
         return {
             "is_error": False,
-            "result": pd.DataFrame({"n": [i]}),
+            "result": TableData.from_records([{"n": i}]),
             "new_columns": ["n"],
             "new_column": "n",
             "mapped_table": "source_table",
@@ -182,7 +183,7 @@ class TestSyncAsyncBridge:
         second = asyncio.run(wrapper.arolling("x", window=2, func="mean"))
 
         assert second["result_metadata"]["from_cache"] is True
-        assert first["result"].equals(second["result"])
+        assert first["result"].to_pandas().equals(second["result"].to_pandas())
         assert second["new_columns"] == ["x_rolling_mean_w2"]
 
     def test_groupby_sync_then_async_hits(self, mf, uploaded):
@@ -193,7 +194,7 @@ class TestSyncAsyncBridge:
         second = asyncio.run(builder.asum("x"))
 
         assert second["result_metadata"]["from_cache"] is True
-        assert first["result"].equals(second["result"])
+        assert first["result"].to_pandas().equals(second["result"].to_pandas())
         assert second["new_columns"] == ["x_sum"]
 
     def test_groupby_cumulative_sync_then_async_hits(self, mf, uploaded):
@@ -206,7 +207,7 @@ class TestSyncAsyncBridge:
         second = asyncio.run(builder.acumsum("x"))
 
         assert second["result_metadata"]["from_cache"] is True
-        assert first["result"].equals(second["result"])
+        assert first["result"].to_pandas().equals(second["result"].to_pandas())
         assert second["new_columns"] == ["cum_x_sum_by_x"]
 
 
@@ -252,7 +253,7 @@ class ScopeOps:
     async def do(self, i):
         table, schema = await self._ops_parent._get_active_context()
         rows = await self._memframe._backend.fetch(f'SELECT x FROM "{schema}"."{table}"')
-        return {"is_error": False, "result": pd.DataFrame(rows, columns=["x"])}
+        return {"is_error": False, "result": TableData.from_records(rows, columns=["x"])}
 
 
 class TestOverrideScope:
@@ -271,14 +272,14 @@ class TestOverrideScope:
 
         r1 = asyncio.run(ops1.do(0))
         r2 = asyncio.run(ops2.do(0))
-        assert r1["result"]["x"].tolist() == [1]
-        assert r2["result"]["x"].tolist() == [2]
+        assert r1["result"].to_pandas()["x"].tolist() == [1]
+        assert r2["result"].to_pandas()["x"].tolist() == [2]
 
         # Repeats HIT their own tables, not each other's.
         r1b = asyncio.run(ops1.do(0))
         r2b = asyncio.run(ops2.do(0))
-        assert r1b["result"]["x"].tolist() == [1]
-        assert r2b["result"]["x"].tolist() == [2]
+        assert r1b["result"].to_pandas()["x"].tolist() == [1]
+        assert r2b["result"].to_pandas()["x"].tolist() == [2]
         assert r1b["result_metadata"]["from_cache"] is True
         assert r2b["result_metadata"]["from_cache"] is True
 
@@ -303,7 +304,7 @@ class RefOps:
             "involved_cols": [column],
             "generated_cols": [],
             "result_cols": [column],
-            "result": pd.DataFrame(rows, columns=[column]),
+            "result": TableData.from_records(rows, columns=[column]),
         }
 
 
@@ -328,7 +329,9 @@ class ActualFrameOps:
 
     @record_call(deep_cache=True)
     async def do(self):
-        df = pd.DataFrame({"x": [1.0, 2.0]}, index=pd.Index(["a", "b"], name="label"))
+        df = TableData.from_pandas(
+            pd.DataFrame({"x": [1.0, 2.0]}, index=pd.Index(["a", "b"], name="label"))
+        )
         return {"is_error": False, "cache_kind": "actual", "result": df}
 
 
@@ -353,8 +356,8 @@ class TestAnnotatedKinds:
         first = asyncio.run(ops.do("x"))
         second = asyncio.run(ops.do("x"))
 
-        assert first["result"]["x"].tolist() == [1, 2, 3]
-        assert second["result"]["x"].tolist() == [1, 2, 3]
+        assert first["result"].to_pandas()["x"].tolist() == [1, 2, 3]
+        assert second["result"].to_pandas()["x"].tolist() == [1, 2, 3]
         assert second["result_metadata"]["cache_kind"] == "ref"
         # The ref must not create a cache-schema copy.
         rows = asyncio.run(mf._backend.fetch(
@@ -383,12 +386,12 @@ class TestAnnotatedKinds:
         first = asyncio.run(ops.do())
         second = asyncio.run(ops.do())
 
-        assert second["result"].equals(first["result"])
-        assert list(second["result"].index) == ["a", "b"]
+        assert second["result"].to_pandas().equals(first["result"].to_pandas())
+        assert list(second["result"].to_pandas().index) == ["a", "b"]
         fmt = asyncio.run(mf._backend.fetchval(
             "SELECT format FROM memframe_csv_registry.memframe_cache_payloads"
         ))
-        assert fmt == "parquet"
+        assert fmt == "arrow"
 
     def test_actual_payload_over_limit_is_not_cached(self, mf, uploaded, monkeypatch):
         import memframe.cache.cache_manager as cache_mod
@@ -399,7 +402,7 @@ class TestAnnotatedKinds:
         first = asyncio.run(ops.do())
         second = asyncio.run(ops.do())
 
-        assert second["result"].equals(first["result"])
+        assert second["result"].to_pandas().equals(first["result"].to_pandas())
         assert "result_metadata" not in second
         assert asyncio.run(mf._backend.fetchval(
             "SELECT COUNT(*) FROM memframe_csv_registry.memframe_cache_payloads"
@@ -466,10 +469,10 @@ class TestInstanceStateKey:
         by_region = asyncio.run(ctx.groupby("region").asum("sales"))
         by_category = asyncio.run(ctx.groupby("category").asum("sales"))
 
-        assert by_region["result"]["region"].tolist() == ["N", "S"]
-        assert by_region["result"]["sales_sum"].tolist() == [3.0, 30.0]
-        assert by_category["result"]["category"].tolist() == ["a", "b"]
-        assert by_category["result"]["sales_sum"].tolist() == [11.0, 22.0]
+        assert by_region["result"].to_pandas()["region"].tolist() == ["N", "S"]
+        assert by_region["result"].to_pandas()["sales_sum"].tolist() == [3.0, 30.0]
+        assert by_category["result"].to_pandas()["category"].tolist() == ["a", "b"]
+        assert by_category["result"].to_pandas()["sales_sum"].tolist() == [11.0, 22.0]
         assert not (by_category.get("result_metadata") or {}).get("from_cache")
 
         # The same builder must still replay.

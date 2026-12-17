@@ -9,7 +9,7 @@ from memframe.exceptions import ConfigurationError, DataNotFound
 
 @pytest.fixture
 def mf():
-    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(m.aconnect())
     try:
         yield m
@@ -34,7 +34,7 @@ class TestListTables:
         assert any(t["filename"] == "ops_dataset" for t in tables)
 
     def test_not_connected_raises(self):
-        m = MemFrame()
+        m = MemFrame(renderer="pandas")
         with pytest.raises(Exception):
             asyncio.run(m.alist_tables())
 

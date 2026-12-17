@@ -14,7 +14,7 @@ def ewm_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe
@@ -32,7 +32,7 @@ def _upload(memframe, values, name):
 def _run(ctx, wrapper, **kwargs):
     response = wrapper.ewm(column="x", order_by="o", **kwargs)
     assert response["is_error"] is False, response.get("error_message")
-    return response["result"].sort_values("o").reset_index(drop=True)
+    return response["result"].to_pandas().sort_values("o").reset_index(drop=True)
 
 
 def test_ewm_adjust_true_matches_pandas(ewm_context):
@@ -150,8 +150,8 @@ def test_ewm_order_none_uses_upload_order(ewm_context):
     assert natural["is_error"] is False
     assert ordered["is_error"] is False
     np.testing.assert_allclose(
-        natural["result"]["x_ewm_mean"].to_numpy(),
-        ordered["result"].sort_values("o")["x_ewm_mean"].to_numpy(),
+        natural["result"].to_pandas()["x_ewm_mean"].to_numpy(),
+        ordered["result"].to_pandas().sort_values("o")["x_ewm_mean"].to_numpy(),
         rtol=1e-12,
     )
 

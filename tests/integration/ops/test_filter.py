@@ -279,7 +279,7 @@ def connected_memframe(backend_config) -> MemFrame:
     mf = MemFrame(
         connection_type=backend_config["connection_type"],
         connection_params=backend_config.get("params", {}),
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         yield mf
@@ -300,7 +300,7 @@ def uploaded_ctx_deep(backend_config) -> Any:
         connection_type=backend_config["connection_type"],
         connection_params=backend_config.get("params", {}),
         deep_cache=True,
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         yield mf.upload_df(
@@ -327,10 +327,18 @@ def get_result_df(result: Any) -> pd.DataFrame:
     if isinstance(result, dict):
         if result.get("is_error"):
             raise AssertionError(result.get("error_message") or f"Operation failed: {result}")
-        if "result" in result and isinstance(result["result"], pd.DataFrame):
-            return result["result"]
-        if "data" in result and isinstance(result["data"], pd.DataFrame):
-            return result["data"]
+        if "result" in result:
+            value = result["result"]
+            if isinstance(value, pd.DataFrame):
+                return value
+            if hasattr(value, "to_pandas"):
+                return value.to_pandas()
+        if "data" in result:
+            value = result["data"]
+            if isinstance(value, pd.DataFrame):
+                return value
+            if hasattr(value, "to_pandas"):
+                return value.to_pandas()
     raise AssertionError(f"Cannot extract DataFrame from type {type(result)}: {result}")
 
 def assert_frame_equal_loose(actual: pd.DataFrame, expected: pd.DataFrame) -> None:

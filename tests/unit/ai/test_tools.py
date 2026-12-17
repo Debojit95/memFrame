@@ -11,7 +11,7 @@ from memframe_ai.tools import arithmetic, clean, context, inspect, plot, select,
 
 @pytest.fixture
 def session():
-    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(m.aconnect())
     df = pd.DataFrame(
         {"name": ["a", "b", "a", "c"], "age": [20, 30, 25, 40], "score": [1.0, 2.0, None, 4.0]}
@@ -62,7 +62,7 @@ def test_plot_stores_spec(session):
 
 def test_normalize_stashes_full_df_result():
     """The USER gets the full DataFrame; the MODEL only ever sees a capped sample."""
-    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(m.aconnect())
     big = pd.DataFrame({"x": range(30), "y": range(30, 60)})
     ops = asyncio.run(m.aupload_df(big, filename="big"))

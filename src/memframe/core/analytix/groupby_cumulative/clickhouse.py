@@ -3,9 +3,9 @@ from __future__ import annotations
 import traceback
 from typing import Any, Dict, List, Optional, Union
 
-import pandas as pd
 
-from memframe.core.analytix._fetch import fetch_df as _fetch_df_rows
+from memframe.core.table import TableData
+from memframe.core.analytix._fetch import fetch_table as _fetch_table
 from memframe.core.analytix.groupby_cumulative.base import GroupbyCumulativeOps
 from memframe.utils.helper import SQLIdentifierSanitizer
 
@@ -213,9 +213,9 @@ class ClickHouseGroupbyCumulativeOps(GroupbyCumulativeOps):
             limit = getattr(self.db, "preview_rows", None)
             if limit:
                 sql += f" LIMIT {int(limit)}"
-            sample = await _fetch_df_rows(self.db, sql)
+            sample = await _fetch_table(self.db, sql)
             if sample.empty and not len(sample.columns):
-                sample = pd.DataFrame(columns=cols_to_fetch)
+                sample = TableData.empty_table(cols_to_fetch)
 
             order_desc = ", ".join(safe_orders) if order_cols else "default row order"
             group_desc = ", ".join(safe_groups)

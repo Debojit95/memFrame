@@ -70,11 +70,7 @@ class ClickHouseComparisonOps(ComparisonOps):
                 table, schema, columns=[safe_col1, safe_col2, safe_new, MF_IDX]
             )
             if MF_IDX in sample.columns:
-                sample = (
-                    sample.sort_values(MF_IDX)
-                    .drop(columns=[MF_IDX])
-                    .reset_index(drop=True)
-                )
+                sample = sample.sort_by(MF_IDX).drop_columns([MF_IDX])
 
             return self._success_response(
                 f"Compared {col1} {operator} {col2} → {new_col}",

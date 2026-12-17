@@ -139,8 +139,10 @@ Retrieve the stored result of one operation:
 result = mf.retrieve_operation("a1b2c3", opidx=2)
 ```
 
-The return value is the operation's cached result: a `pandas.DataFrame` for
-table-producing operations, or the recorded scalar/dict/list payload for
+The return value is the operation's cached result materialized in the active
+`renderer` form: a plain-text preview table for `"inline"`, a
+`pandas.DataFrame` for `"pandas"`, or a `polars.DataFrame` for `"polars"` when
+the operation returned a table, or the recorded scalar/dict/list payload for
 operations with an actual result. Sorted and filtered results keep their
 stored row order, and preview limits apply as they do on a cache hit.
 

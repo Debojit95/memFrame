@@ -14,7 +14,7 @@ def mf():
     instance = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(instance.aconnect())
     try:
         yield instance
@@ -139,7 +139,6 @@ def test_dataframe_still_rejects_list_of_lists(mf):
 
 
 def test_dataframe_snapshots_polars_context():
-    pytest.importorskip("polars")
     instance = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
@@ -162,6 +161,17 @@ def test_upload_json_dict_skips_pandas_path(mf, monkeypatch):
 
     monkeypatch.setattr(DfUploadStrategy, "upload", boom)
     ctx = mf.upload_json({"a": [1, 2]})
+    assert ctx.head(n=10)["a"].tolist() == [1, 2]
+
+
+def test_memframe_data_dict_skips_pandas_path(mf, monkeypatch):
+    from memframe.core.ingestion.upload.strategies.df import DfUploadStrategy
+
+    def boom(*args, **kwargs):
+        raise AssertionError("dict upload must not use the pandas path")
+
+    monkeypatch.setattr(DfUploadStrategy, "upload", boom)
+    ctx = mf.memFrame(data={"a": [1, 2]})
     assert ctx.head(n=10)["a"].tolist() == [1, 2]
 
 

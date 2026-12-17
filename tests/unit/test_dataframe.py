@@ -14,7 +14,7 @@ def mf():
     m = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(m.aconnect())
     try:
         yield m
@@ -124,7 +124,7 @@ def test_adataframe():
         instance = MemFrame(
             connection_type="local",
             connection_params={"db_path": ":memory:"},
-        )
+        renderer="pandas")
         await instance.aconnect()
         try:
             ctx = await instance.aDataFrame({"a": [1, 2]})

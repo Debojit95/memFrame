@@ -14,7 +14,7 @@ def ctx():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     memframe.connect()
     try:
         yield memframe.upload_df(
@@ -150,7 +150,7 @@ def test_root_scalar():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     memframe.connect()
     try:
         assert memframe.run_sql("SELECT 1") == 1
@@ -162,7 +162,7 @@ def test_root_dataframe():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     memframe.connect()
     try:
         result = memframe.run_sql("SELECT 1 AS a, 2 AS b")
@@ -176,7 +176,7 @@ def test_root_cache_hit_and_clear():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     memframe.connect()
     try:
         memframe._lazy_init_wrappers()
@@ -199,7 +199,7 @@ def test_root_clear_cache_falls_back_to_sql_scope():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     memframe.connect()
     try:
         memframe._lazy_init_wrappers()
@@ -218,7 +218,7 @@ def test_root_rejects_table_placeholder():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     memframe.connect()
     try:
         with pytest.raises(OperationError, match="does not bind"):
@@ -231,7 +231,7 @@ def test_root_refresh():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     memframe.connect()
     try:
         memframe._lazy_init_wrappers()
@@ -250,7 +250,7 @@ def test_async_twin():
         memframe = MemFrame(
             connection_type="local",
             connection_params={"db_path": ":memory:"},
-        )
+        renderer="pandas")
         await memframe.aconnect()
         try:
             ctx = await memframe.aupload_df(
@@ -272,7 +272,7 @@ def test_root_async_twin():
         memframe = MemFrame(
             connection_type="local",
             connection_params={"db_path": ":memory:"},
-        )
+        renderer="pandas")
         await memframe.aconnect()
         try:
             assert await memframe.arun_sql("SELECT 1") == 1
@@ -288,7 +288,7 @@ def _root_cache_flags(init_deep, calls):
         connection_type="local",
         connection_params={"db_path": ":memory:"},
         deep_cache=init_deep,
-    )
+    renderer="pandas")
     memframe.connect()
     try:
         memframe._lazy_init_wrappers()
@@ -340,7 +340,7 @@ def test_deep_cache_override_on_context():
         connection_type="local",
         connection_params={"db_path": ":memory:"},
         deep_cache=True,
-    )
+    renderer="pandas")
     memframe.connect()
     try:
         ctx = memframe.upload_df(

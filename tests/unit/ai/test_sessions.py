@@ -10,7 +10,7 @@ from memframe_ai.sessions import store
 
 @pytest.fixture
 def uploaded():
-    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(m.aconnect())
     df = pd.DataFrame({"name": ["a", "b", "a"], "age": [20, 30, 25]})
     ops = asyncio.run(m.aupload_df(df, filename="demo"))
@@ -47,7 +47,7 @@ def test_advance_table_to_cache(uploaded):
 
 
 def test_missing_active_dataset_raises():
-    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(m.aconnect())
     try:
         ops = m._ops()

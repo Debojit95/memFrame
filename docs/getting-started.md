@@ -11,8 +11,6 @@ uv add memframe
 pip install "memframe[ai]"
 # With the AI agent layer + Logfire observability:
 pip install "memframe[logfire]"
-# Optional: return table results as polars DataFrames:
-pip install "memframe[polars]"
 ```
 
 For local development from this repository:
@@ -118,11 +116,13 @@ Pass `preview_rows=N` to `MemFrame(...)` to cap the rows materialised into
 table still holds every row. Default `None` returns the full frame. See the
 [Connector](api/connector.md#result-previews) guide.
 
-Pass `renderer="polars"` to `MemFrame(...)` to return table results as polars
-DataFrames (install with `pip install "memframe[polars]"`). The default
-`"inline"` returns pandas and lets notebooks render tables natively; scalars,
-lists, and dicts are returned unchanged. See the
-[Result renderer](api/connector.md#result-renderer) guide.
+Table result forms are selected with `renderer`: `"inline"` (default) returns a
+plain-text ASCII preview table (`InlineTable`, a `str` subclass; preview only,
+terminal/Jupyter friendly, no DataFrame API), `"pandas"` returns a
+`pandas.DataFrame`, and `"polars"` returns a `polars.DataFrame` (bundled with
+memframe). Scalars, lists, and dicts are returned unchanged. Use
+`renderer="pandas"` or `"polars"` when you need to index or chain results. See
+the [Result renderer](api/connector.md#result-renderer) guide.
 
 ### PostgreSQL
 

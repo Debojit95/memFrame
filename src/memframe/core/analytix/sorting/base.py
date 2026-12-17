@@ -1,8 +1,8 @@
 from typing import Any, Dict, List, Union
 import traceback
-import pandas as pd
 
-from memframe.core.analytix._fetch import fetch_df as _fetch_df_rows
+from memframe.core.table import TableData
+from memframe.core.analytix._fetch import fetch_table as _fetch_table
 from memframe.core.analytix._cache_flags import deep_cache_active
 from memframe.db_manager.adapters.base import DatabaseAdapter
 from memframe.core.indexing import (
@@ -30,7 +30,7 @@ class DataSortingOps:
     async def _fetch(self, sql: str, *args):
         return await self.db.fetch(sql, *args)
 
-    async def _fetch_sample(self, table: str, schema: str, columns="*") -> pd.DataFrame:
+    async def _fetch_sample(self, table: str, schema: str, columns="*") -> TableData:
         qualified = self._qualified_table(table, schema)
 
         if columns == "*":
@@ -45,7 +45,7 @@ class DataSortingOps:
         limit = getattr(self.db, "preview_rows", None)
         if limit:
             sql += f" LIMIT {int(limit)}"
-        return await _fetch_df_rows(self.db, sql)
+        return await _fetch_table(self.db, sql)
 
     def _qualified_table(self, table: str, schema: str) -> str:
         t = SQLIdentifierSanitizer.sanitize(table)
@@ -101,11 +101,16 @@ class DataSortingOps:
                     LIMIT {chunk_size} OFFSET {offset}
                 """
                 try:
-                    df = await _fetch_df_rows(self.db, query)
+                    df = await _fetch_table(self.db, query)
                     break
                 except Exception as exc:
                     # ponytail: only fall back on "table does not exist"
-                    if "does not exist" in str(exc).lower() or "not found" in str(exc).lower():
+                    message = str(exc).lower()
+                    if (
+                        "does not exist" in message
+                        or "not found" in message
+                        or "unknown table" in message
+                    ):
                         last_exc = exc
                         continue
                     raise
@@ -249,7 +254,7 @@ class DataSortingOps:
                 and preview_limit
                 and not deep_cache_active()
             ):
-                sample = await _fetch_df_rows(
+                sample = await _fetch_table(
                     self.db,
                     f"SELECT {plain_select} FROM {qualified} "
                     f"ORDER BY {order_sql} LIMIT {int(preview_limit)}",
@@ -375,7 +380,7 @@ class DataSortingOps:
                     limit = getattr(self.db, "preview_rows", None)
                     if limit:
                         snapshot_sql += f" LIMIT {int(limit)}"
-                    sample = await _fetch_df_rows(self.db, snapshot_sql)
+                    sample = await _fetch_table(self.db, snapshot_sql)
                     return _response(
                         strip_hidden(sample), extra_override=snapshot_meta
                     )
@@ -383,7 +388,7 @@ class DataSortingOps:
                 async def snapshot_iterator():
                     offset = 0
                     while True:
-                        df = await _fetch_df_rows(
+                        df = await _fetch_table(
                             self.db,
                             f"{snapshot_sql} LIMIT {chunk_size} OFFSET {offset}",
                         )
@@ -410,13 +415,13 @@ class DataSortingOps:
                 limit = getattr(self.db, "preview_rows", None)
                 if limit:
                     sql += f" LIMIT {int(limit)}"
-                sample = await _fetch_df_rows(self.db, sql)
+                sample = await _fetch_table(self.db, sql)
                 return _response(strip_hidden(sample))
 
             async def iterator():
                 offset = 0
                 while True:
-                    df = await _fetch_df_rows(self.db, 
+                    df = await _fetch_table(self.db, 
                         f"{join_sql} LIMIT {chunk_size} OFFSET {offset}"
                     )
                     if df.empty:

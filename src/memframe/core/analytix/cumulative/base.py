@@ -4,9 +4,9 @@ import traceback
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Union
 
-import pandas as pd
 
-from memframe.core.analytix._fetch import fetch_df as _fetch_df_rows
+from memframe.core.table import TableData
+from memframe.core.analytix._fetch import fetch_table as _fetch_table
 from memframe.core.analytix._response import fail, ok
 from memframe.core.indexing import assert_user_column
 from memframe.db_manager.adapters.base import DatabaseAdapter
@@ -57,10 +57,10 @@ class CumulativeOps:
 
     async def _fetch_sample(
         self, table: str, schema: str, columns: List[str]
-    ) -> pd.DataFrame:
+    ) -> TableData:
         qualified = self._qualified_table(table, schema)
         if not columns:
-            return pd.DataFrame()
+            return TableData.empty_table([])
         sanitized = [
             SQLIdentifierSanitizer.sanitize(str(c), allow_qualified=False)
             for c in columns
@@ -70,7 +70,7 @@ class CumulativeOps:
         sql = f"SELECT {col_clause} FROM {qualified}"
         if limit:
             sql += f" LIMIT {int(limit)}"
-        return await _fetch_df_rows(self.db, sql)
+        return await _fetch_table(self.db, sql)
 
     def _qualified_table(self, table: str, schema: str) -> str:
         safe_table = SQLIdentifierSanitizer.sanitize(table)

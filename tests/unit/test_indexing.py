@@ -52,7 +52,7 @@ def test_public_view_hides_mf_idx():
 
     from memframe.client import MemFrame
 
-    mf = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    mf = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         ctx = mf.upload_df(pd.DataFrame({"price": [10, 20]}), filename="idx_view")
@@ -91,7 +91,7 @@ def test_reserved_index_is_not_a_write_target():
     from memframe.exceptions import OperationError
     from memframe.client import MemFrame
 
-    mf = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    mf = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         ctx = mf.upload_df(pd.DataFrame({"a": [1, 2]}), filename="guard")
@@ -119,7 +119,8 @@ def test_derived_public_views_hide_mf_idx():
 
     async def run():
         mf = MemFrame(
-            connection_type="local", connection_params={"db_path": ":memory:"}
+            connection_type="local", connection_params={"db_path": ":memory:"},
+            renderer="pandas"
         )
         await mf.aconnect()
         try:

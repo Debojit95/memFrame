@@ -20,7 +20,7 @@ def test_parquet_upload_does_not_read_whole_file(tmp_path, monkeypatch):
     mf = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         ctx = mf.upload_parquet(path)

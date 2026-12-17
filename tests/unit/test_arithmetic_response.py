@@ -13,7 +13,7 @@ def arithmetic_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -29,7 +29,7 @@ def test_arithmetic_success_returns_dataframe_result(arithmetic_context):
 
     assert response["is_error"] is False
     assert response["error_message"] is None
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
     assert len(response["generated_cols"]) == 1
     assert response["generated_cols"][0].startswith("value_add")
     assert response["new_table"]

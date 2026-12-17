@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from memframe.wrappers.analytix.datetime import DateTimeWrapper
 
 from memframe.core.indexing import strip_hidden
+from memframe.core.table import TableData
 from memframe.core.ingestion.datatype_detector import Backend
 from memframe.db_manager.adapters.base import DatabaseAdapter
 from memframe.db_manager.adapters.postgresql import PostgresAdapter
@@ -29,7 +30,9 @@ logger = logging.getLogger("memFrame")
 
 
 def _is_table(value: Any) -> bool:
-    """True for pandas/polars tables without importing polars."""
+    """True for neutral/pandas/polars tables without importing polars."""
+    if isinstance(value, TableData):
+        return True
     return hasattr(value, "columns") and (
         hasattr(value, "attrs") or hasattr(value, "schema")
     )
@@ -63,6 +66,8 @@ def _public_value(value: Any, *, renderer: str = "inline", owner: Any = None) ->
         return render_iterator(result, renderer)
 
     rendered = render_table(result, renderer)
+    if meta is not None and hasattr(rendered, "attrs"):
+        rendered.attrs["memframe_op"] = meta
     if meta is not None and rendered is not result and owner is not None:
         owner._remember_result_meta(rendered, meta)
     return rendered

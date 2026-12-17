@@ -1,11 +1,12 @@
 from typing import Dict, List, Any, Optional
+import math
 import re
 import traceback
 import numpy as np
-import pandas as pd
 from collections import namedtuple
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
+from memframe.core.table import TableData
 from memframe.db_manager.adapters.base import DatabaseAdapter
 from memframe.core.indexing import HIDDEN_COLUMNS, MF_IDX, visible_columns
 from memframe.utils.helper import SQLIdentifierSanitizer
@@ -95,10 +96,10 @@ class GeneralTableOps:
     def _rows_to_records(self, rows: List[Any]) -> List[Dict[str, Any]]:
         return [dict(row) for row in rows]
 
-    def _records_to_dataframe(self, records: List[Dict[str, Any]], table: Optional[str] = None, schema: Optional[str] = None) -> pd.DataFrame:
+    def _records_to_dataframe(self, records: List[Dict[str, Any]], table: Optional[str] = None, schema: Optional[str] = None) -> TableData:
         if table and schema:
             records = self._normalize_records(records, table, schema)
-        return pd.DataFrame.from_records(records)
+        return TableData.from_records(records)
 
     def _normalize_records(self, records: List[Dict[str, Any]], table: str, schema: str) -> List[Dict[str, Any]]:
         """Normalize datetime values based on column types.
@@ -159,10 +160,10 @@ class GeneralTableOps:
         return normalized
 
     async def _normalize_frame_by_type(
-        self, df: pd.DataFrame, table: str, schema: str
-    ) -> pd.DataFrame:
-        """Frame equivalent of ``_normalize_records_by_type`` (date columns)."""
-        if df.empty:
+        self, df: TableData, table: str, schema: str
+    ) -> TableData:
+        """TableData equivalent of ``_normalize_records_by_type`` (date columns)."""
+        if not isinstance(df, TableData) or df.empty:
             return df
         column_types = await self._get_column_types(table, schema)
         date_columns = {
@@ -172,20 +173,20 @@ class GeneralTableOps:
         for col in date_columns:
             if col not in df.columns:
                 continue
-            series = df[col]
-            if pd.api.types.is_datetime64_any_dtype(series):
-                df[col] = series.dt.date
-            elif series.dtype == object:
-                df[col] = series.map(
-                    lambda value: value.date()
-                    if isinstance(value, datetime)
-                    else value
-                )
+            values = []
+            for value in df.column(col):
+                if isinstance(value, datetime):
+                    values.append(value.date())
+                elif value is not None and hasattr(value, "date") and not isinstance(value, date):
+                    values.append(value.date())
+                else:
+                    values.append(value)
+            df = df.with_column(col, values)
         return df
 
     async def _get_table_dataframe(
         self, table: str, schema: str, columns: Optional[List[str]] = None
-    ) -> pd.DataFrame:
+    ) -> TableData:
         table = SQLIdentifierSanitizer.sanitize(table)
         qualified = self._qualified_table(table, schema)
         column_types = await self._get_column_types(table, schema)
@@ -205,10 +206,8 @@ class GeneralTableOps:
         limit = getattr(self.db, "preview_rows", None)
         if limit:
             sql += f" LIMIT {int(limit)}"
-        rows = await self._fetch(sql)
-        records = self._rows_to_records(rows)
-        records = await self._normalize_records_by_type(records, table, schema)
-        return pd.DataFrame.from_records(records)
+        table_data = await self.db.fetch_table(sql)
+        return await self._normalize_frame_by_type(table_data, table, schema)
 
     async def _generate_cache_table_name(self, base_table: str, backend, data_id: str) -> str:
         cache_registry_table = getattr(
@@ -227,42 +226,61 @@ class GeneralTableOps:
         safe_base = SQLIdentifierSanitizer.sanitize(base_table)
         return f"{safe_base}__op_{next_op}"
 
-    def _sql_type_for_series(self, series: pd.Series) -> str:
-        """PostgreSQL/DuckDB type mapping for a pandas Series.
-
-        ClickHouse's version (which wraps nullable columns in ``Nullable(...)``)
-        lives in ``clickhouse.py``.
-        """
-        dtype = series.dtype
-        if pd.api.types.is_bool_dtype(dtype):
+    def _sql_type_for_values(self, values: List[Any]) -> str:
+        """PostgreSQL/DuckDB type mapping for an assignment value list."""
+        non_null = [
+            value for value in values
+            if value is not None
+            and not (isinstance(value, float) and math.isnan(value))
+        ]
+        if not non_null:
+            return "TEXT"
+        if all(isinstance(v, bool) for v in non_null):
             return "BOOLEAN"
-        if pd.api.types.is_integer_dtype(dtype):
+        if all(isinstance(v, int) and not isinstance(v, bool) for v in non_null):
             return "BIGINT"
-        if pd.api.types.is_float_dtype(dtype):
+        if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in non_null):
             return "DOUBLE PRECISION"
-        if pd.api.types.is_datetime64_any_dtype(dtype):
+        if all(isinstance(v, datetime) for v in non_null):
             return "TIMESTAMP"
+        if all(isinstance(v, date) and not isinstance(v, datetime) for v in non_null):
+            return "DATE"
         return "TEXT"
 
+    def _sql_type_for_series(self, series: Any) -> str:
+        """Compatibility helper: infer SQL type from a Series-like value."""
+        if hasattr(series, "tolist"):
+            values = series.tolist()
+        else:
+            values = list(series)
+        return self._sql_type_for_values(values)
+
     def _normalize_cell_value(self, value: Any) -> Any:
-        if pd.isna(value):
+        if value is None:
             return None
-        if isinstance(value, pd.Timestamp):
+        if isinstance(value, float) and math.isnan(value):
+            return None
+        if hasattr(value, "to_pydatetime"):
             return value.to_pydatetime()
-        if isinstance(value, pd.Timedelta):
+        if hasattr(value, "total_seconds") and type(value).__name__ == "Timedelta":
             return str(value)
         if hasattr(value, "item"):
             try:
                 return value.item()
             except Exception:
                 return value
+        try:
+            if value != value:
+                return None
+        except Exception:
+            pass
         return value
 
     # ------------------------------------------------------------------
     # Column assignment (insert / overwrite)
     # ------------------------------------------------------------------
-    def _coerce_assignment(self, value: Any) -> tuple[Optional[pd.Series], bool]:
-        """Return (series, is_scalar) for a public assignment value."""
+    def _coerce_assignment(self, value: Any) -> tuple[Optional[List[Any]], bool]:
+        """Return (values, is_scalar) for a public assignment value."""
         if isinstance(value, set):
             raise ValueError(
                 "Sets are unordered; pass a list, tuple, or pandas Series"
@@ -272,33 +290,38 @@ class GeneralTableOps:
                 "Unsupported value type: dict. Pass a scalar, list, tuple, "
                 "or pandas Series"
             )
-        if isinstance(value, pd.Series):
-            return value, False
-        if isinstance(value, (list, tuple)):
-            return pd.Series(list(value)), False
         if isinstance(value, np.ndarray):
             if value.ndim != 1:
                 raise ValueError("Only 1-D arrays are supported")
-            return pd.Series(value), False
-        if pd.api.types.is_scalar(value):
+            return value.tolist(), False
+        if isinstance(value, (list, tuple)):
+            return list(value), False
+        if type(value).__module__.startswith("pandas") and hasattr(value, "tolist"):
+            return value.tolist(), False
+        if isinstance(value, (str, bytes)) or not hasattr(value, "__iter__"):
             return None, True
-        raise ValueError(
-            f"Unsupported value type: {type(value).__name__}. Pass a scalar, "
-            "list, tuple, or pandas Series"
-        )
+        try:
+            return list(value), False
+        except TypeError:
+            raise ValueError(
+                f"Unsupported value type: {type(value).__name__}. Pass a scalar, "
+                "list, tuple, or pandas Series"
+            )
 
     @staticmethod
     def _assignment_param(value: Any) -> Any:
-        """Convert a Python/pandas scalar to a DB-bindable value (NA -> NULL)."""
+        """Convert a Python/scalar value to a DB-bindable value (NA -> NULL)."""
         if value is None:
             return None
+        if isinstance(value, float) and math.isnan(value):
+            return None
+        if hasattr(value, "to_pydatetime"):
+            return value.to_pydatetime()
         try:
-            if pd.isna(value):
+            if value != value:
                 return None
         except (TypeError, ValueError):
             pass
-        if isinstance(value, pd.Timestamp):
-            return value.to_pydatetime()
         if hasattr(value, "item"):
             try:
                 return value.item()
@@ -317,21 +340,33 @@ class GeneralTableOps:
 
     async def _save_dataframe_as_table(
         self,
-        df: pd.DataFrame,
+        df: TableData,
         schema: str,
         base_table: str,
         backend=None,
         data_id: Optional[str] = None,
         new_table: Optional[str] = None,
     ) -> str:
-        df_to_store = df.copy()
+        if not isinstance(df, TableData):
+            df = TableData.from_records(df)
+        df_to_store = df
 
-        if not isinstance(df_to_store.index, pd.RangeIndex):
-            idx_name = df_to_store.index.name or "index"
-            df_to_store = df_to_store.reset_index().rename(columns={"index": idx_name})
+        if df_to_store.index is not None:
+            names = []
+            for level, name in enumerate(df_to_store.index_names):
+                label = name or ("index" if len(df_to_store.index_names) == 1 else f"level_{level}")
+                label = str(label)
+                while label in df_to_store.columns or label in names:
+                    label = f"{label}_{level}"
+                names.append(label)
+            for level, label in enumerate(names):
+                df_to_store = df_to_store.with_column(
+                    label, [row[level] for row in df_to_store.index]
+                )
+            df_to_store = TableData.from_arrow(df_to_store.arrow)
 
-        if df_to_store.columns.empty:
-            df_to_store = pd.DataFrame({"value": []})
+        if df_to_store.column_count == 0:
+            df_to_store = TableData.empty_table(["value"])
 
         rename_map: Dict[str, str] = {}
         used_cols = set()
@@ -346,7 +381,7 @@ class GeneralTableOps:
                 suffix += 1
             rename_map[col] = safe_col
             used_cols.add(safe_col)
-        df_to_store = df_to_store.rename(columns=rename_map)
+        df_to_store = df_to_store.rename_columns(rename_map)
 
         safe_schema = SQLIdentifierSanitizer.sanitize(schema)
         if new_table:
@@ -370,7 +405,7 @@ class GeneralTableOps:
 
         col_defs = []
         for col in df_to_store.columns:
-            sql_type = self._sql_type_for_series(df_to_store[col])
+            sql_type = self._sql_type_for_values(df_to_store.column(col))
             col_defs.append(f"{self.db.quote_identifier(col)} {sql_type}")
         create_sql = f"CREATE TABLE {qualified_new} ({', '.join(col_defs)})"
         # ClickHouse needs an ENGINE; the default (empty) is correct for PG/DuckDB.
@@ -381,7 +416,7 @@ class GeneralTableOps:
         if not df_to_store.empty:
             rows = [
                 [self._normalize_cell_value(v) for v in row]
-                for row in df_to_store.itertuples(index=False, name=None)
+                for row in df_to_store.rows
             ]
             await self._insert_rows(qualified_new, rows, list(df_to_store.columns))
 
@@ -491,7 +526,7 @@ class GeneralTableOps:
             )
             records = self._rows_to_records(rows)
             records = await self._normalize_records_by_type(records, table, schema)
-            df = pd.DataFrame.from_records(records)
+            df = TableData.from_records(records)
 
             msg = f"Returned first {n} rows from '{table}'"
             if selected and len(selected) < 20:
@@ -543,7 +578,7 @@ class GeneralTableOps:
             return self._success_response(
                 involved_cols=selected,
                 message=f"Returned last {n} rows from '{table}'",
-                result=pd.DataFrame.from_records(records),
+                result=TableData.from_records(records),
                 result_metadata={"row_count": len(records), "total_rows": total_rows},
             )
         except Exception as e:
@@ -588,7 +623,7 @@ class GeneralTableOps:
             return self._success_response(
                 involved_cols=selected,
                 message=msg,
-                result=pd.DataFrame.from_records(records),
+                result=TableData.from_records(records),
                 result_metadata={"row_count": len(records), "sample_size": n},
             )
         except Exception as e:
@@ -802,10 +837,21 @@ class GeneralTableOps:
 
             if not df.empty:
                 df = df.set_index("column_name")
-
-            cols_with_nulls = df[df["contains_null"]] if not df.empty else []
-            max_pct = df["percent_missing"].max() if not df.empty else 0
-            avg_pct = df["percent_missing"].mean() if not df.empty else 0
+                cols_with_nulls = sum(
+                    1 for value in df.column("contains_null") if value
+                )
+                missing_values = [
+                    v for v in df.column("percent_missing") if v is not None
+                ]
+                max_pct = max(missing_values) if missing_values else 0
+                avg_pct = (
+                    sum(missing_values) / len(missing_values)
+                    if missing_values else 0
+                )
+            else:
+                cols_with_nulls = 0
+                max_pct = 0
+                avg_pct = 0
 
             return self._success_response(
                 involved_cols=target_columns,
@@ -817,7 +863,7 @@ class GeneralTableOps:
                     "summary": {
                         "total_rows_analyzed": total_rows,
                         "columns_analyzed": len(target_columns),
-                        "columns_with_nulls": len(cols_with_nulls),
+                        "columns_with_nulls": cols_with_nulls,
                         "maximum_null_percentage": round(float(max_pct), 2),
                         "average_null_percentage": round(float(avg_pct), 2),
                     },
@@ -969,7 +1015,7 @@ class GeneralTableOps:
                 async def iterator():
                     offset = 0
                     while True:
-                        df = await self.db.fetch_df(
+                        df = await self.db.fetch_table(
                             f"SELECT {column_clause} FROM {qualified} {self._limit_offset(chunk_size, offset)}"
                         )
                         if df.empty:
@@ -985,7 +1031,7 @@ class GeneralTableOps:
                     chunk_size=chunk_size,
                 )
 
-            df = await self.db.fetch_df(
+            df = await self.db.fetch_table(
                 f"SELECT {column_clause} FROM {qualified}"
             )
             df = await self._normalize_frame_by_type(df, table, schema)
@@ -1046,7 +1092,7 @@ class GeneralTableOps:
             rows = await self._fetch(query)
             records = self._rows_to_records(rows)
             records = await self._normalize_records_by_type(records, table, schema)
-            df = pd.DataFrame.from_records(records)
+            df = TableData.from_records(records)
 
             return self._success_response(
                 message=f"Returned casted columns from '{table}'",
@@ -1070,10 +1116,10 @@ class GeneralTableOps:
             total_rows = int(
                 await self._fetchval(f"SELECT COUNT(*) FROM {qualified}") or 0
             )
-            series, is_scalar = self._coerce_assignment(value)
-            if not is_scalar and len(series) != total_rows:
+            values, is_scalar = self._coerce_assignment(value)
+            if not is_scalar and len(values) != total_rows:
                 return self._error_response(
-                    f"Length mismatch: Expected {total_rows}, got {len(series)}"
+                    f"Length mismatch: Expected {total_rows}, got {len(values)}"
                 )
 
             column_types = await self._get_column_types(table, schema)
@@ -1083,8 +1129,9 @@ class GeneralTableOps:
                     "activate the dataset first."
                 )
 
-            probe = pd.Series([value]) if is_scalar else series
-            sql_type = self._sql_type_for_series(probe)
+            sql_type = self._sql_type_for_values(
+                [value] if is_scalar else values
+            )
             col_q = self.db.quote_identifier(column)
             created = column not in column_types
             if created:
@@ -1102,7 +1149,7 @@ class GeneralTableOps:
                         self._assignment_param(value),
                     )
                 else:
-                    params = [self._assignment_param(v) for v in series.tolist()]
+                    params = [self._assignment_param(v) for v in values]
                     await self._exec(
                         self._update_stmt(
                             qualified,
@@ -1118,7 +1165,7 @@ class GeneralTableOps:
             rows = await self._fetch(sql)
             records = self._rows_to_records(rows)
             records = await self._normalize_records_by_type(records, table, schema)
-            current_df = pd.DataFrame.from_records(records)
+            current_df = TableData.from_records(records)
 
             action = "created" if created else "updated"
             return self._success_response(
@@ -1354,7 +1401,7 @@ class GeneralTableOps:
             rows = await self._fetch(query)
             records = self._rows_to_records(rows)
             records = await self._normalize_records_by_type(records, table, schema)
-            df = pd.DataFrame.from_records(records)
+            df = TableData.from_records(records)
 
             return self._success_response(
                 message=f"Applied map on {len(applied_cols)} columns, skipped {len(skipped_cols)}",
@@ -1477,7 +1524,7 @@ class GeneralTableOps:
 
             records = self._rows_to_records(sample_rows)
             records = await self._normalize_records_by_type(records, table, schema)
-            sample_df = pd.DataFrame.from_records(records)
+            sample_df = TableData.from_records(records)
             return self._success_response(
                 result=sample_df,
                 message=f"Table '{table}' updated using '{other_table}'",

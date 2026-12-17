@@ -1,6 +1,5 @@
 import traceback
-
-import pandas as pd
+from datetime import date, datetime
 from typing import Any, Dict, Optional
 
 from memframe.core.analytix.cleaning.base import DataCleaningOps
@@ -95,9 +94,25 @@ class PostgresCleaningOps(DataCleaningOps):
 
             async def _apply(tq):
                 if mode == "CONSTANT":
+                    if hasattr(value, "to_pydatetime"):
+                        constant = value.to_pydatetime()
+                    elif isinstance(value, datetime):
+                        constant = value
+                    elif isinstance(value, date):
+                        constant = datetime(value.year, value.month, value.day)
+                    elif isinstance(value, str):
+                        try:
+                            text = value.strip()
+                            if text.endswith("Z"):
+                                text = text[:-1] + "+00:00"
+                            constant = datetime.fromisoformat(text)
+                        except ValueError:
+                            constant = value
+                    else:
+                        constant = value
                     await self._exec(
                         f'UPDATE {tq} SET "{safe_new}" = COALESCE("{safe_col}", $1::TIMESTAMP)',
-                        pd.Timestamp(value).to_pydatetime(),
+                        constant,
                     )
                     return value
 

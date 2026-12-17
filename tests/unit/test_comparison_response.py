@@ -13,7 +13,7 @@ def comparison_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -38,9 +38,9 @@ def test_compare_expression_form_success(comparison_context):
 
     assert response["is_error"] is False
     assert response["error_message"] is None
-    assert isinstance(response["result"], pd.DataFrame)
-    assert list(response["result"].columns) == ["A", "B", "cmp_A_ge_B"]
-    assert response["result"]["cmp_A_ge_B"].tolist() == [False, True, True]
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
+    assert list(response["result"].to_pandas().columns) == ["A", "B", "cmp_A_ge_B"]
+    assert response["result"].to_pandas()["cmp_A_ge_B"].tolist() == [False, True, True]
     assert response["new_column"] == "cmp_A_ge_B"
     assert response["new_table"]
 
@@ -57,21 +57,21 @@ def test_compare_three_arg_form_success(comparison_context):
     response = ComparisonWrapper(comparison_context).compare("A", "B", ">=")
 
     assert response["is_error"] is False
-    assert response["result"]["cmp_A_ge_B"].tolist() == [False, True, True]
+    assert response["result"].to_pandas()["cmp_A_ge_B"].tolist() == [False, True, True]
 
 
 def test_compare_categorical_success(comparison_context):
     response = ComparisonWrapper(comparison_context).compare("C == D")
 
     assert response["is_error"] is False
-    assert response["result"]["cmp_C_eq_D"].tolist() == [True, False, True]
+    assert response["result"].to_pandas()["cmp_C_eq_D"].tolist() == [True, False, True]
 
 
 def test_compare_datetime_success(comparison_context):
     response = ComparisonWrapper(comparison_context).compare("E < F")
 
     assert response["is_error"] is False
-    assert response["result"]["cmp_E_lt_F"].tolist() == [True, False, False]
+    assert response["result"].to_pandas()["cmp_E_lt_F"].tolist() == [True, False, False]
 
 
 def test_compare_invalid_operator(comparison_context):

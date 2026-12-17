@@ -24,7 +24,7 @@ def ctx():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe
@@ -57,7 +57,7 @@ def test_weighted_rolling_matches_pandas(ctx, win_type, func):
         win_type=win_type,
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("o")
+    got = response["result"].to_pandas().sort_values("o")
     column = [c for c in got.columns if c.startswith("x_rolling")][0]
 
     expected = getattr(
@@ -91,7 +91,7 @@ def test_grouped_weighted_rolling_matches_pandas(ctx):
     for func in ("sum", "mean"):
         response = asyncio.run(_run(func))
         assert response["is_error"] is False, response.get("failed_funcs")
-        got = response["result"].sort_values(["g", "o"])
+        got = response["result"].to_pandas().sort_values(["g", "o"])
         # GroupBy.rolling drops win_type in pandas, so weight each group's
         # Series directly.
         expected = pd.concat(

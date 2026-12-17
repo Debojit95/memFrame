@@ -11,7 +11,7 @@ from memframe.client import MemFrame
 
 @pytest.fixture
 def mf():
-    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(m.aconnect())
     try:
         yield m

@@ -3,7 +3,7 @@ from contextlib import nullcontext
 import traceback
 from datetime import datetime, timezone
 
-from memframe.core.analytix._fetch import fetch_df as _fetch_df_rows
+from memframe.core.analytix._fetch import fetch_table as _fetch_table
 from memframe.core.analytix._generated import assert_owned_columns
 from memframe.db_manager.adapters.base import DatabaseAdapter
 from memframe.db_manager.adapters.clickhouse import ClickHouseAdapter
@@ -93,7 +93,7 @@ class WindowOps:
         sql = f"SELECT {col_clause} FROM {qualified}"
         if limit:
             sql += f" LIMIT {int(limit)}"
-        return await _fetch_df_rows(self.db, sql)
+        return await _fetch_table(self.db, sql)
 
     async def _resolve_ordering(self, table: str, schema: str, order_by: str):
         """Resolve the ordering expression.
@@ -172,8 +172,7 @@ class WindowOps:
     def _parse_window(window):
         """Return ("rows", n, tag) or ("time", seconds, tag)."""
         import datetime as _dt
-
-        import pandas as pd
+        import re
 
         if isinstance(window, bool):
             raise ValueError("window must be an int, timedelta or offset string")
@@ -184,10 +183,50 @@ class WindowOps:
         if isinstance(window, _dt.timedelta):
             secs = window.total_seconds()
         elif isinstance(window, str):
-            try:
-                secs = pd.Timedelta(window).total_seconds()
-            except ValueError as exc:
-                raise ValueError(f"invalid window {window!r}") from exc
+            text = window.strip()
+            units = {
+                "w": 7 * 86400,
+                "week": 7 * 86400,
+                "weeks": 7 * 86400,
+                "d": 86400,
+                "day": 86400,
+                "days": 86400,
+                "h": 3600,
+                "hr": 3600,
+                "hour": 3600,
+                "hours": 3600,
+                "m": 60,
+                "min": 60,
+                "minute": 60,
+                "minutes": 60,
+                "s": 1,
+                "sec": 1,
+                "second": 1,
+                "seconds": 1,
+                "ms": 0.001,
+                "millisecond": 0.001,
+                "milliseconds": 0.001,
+                "us": 1e-6,
+                "microsecond": 1e-6,
+                "microseconds": 1e-6,
+                "ns": 1e-9,
+                "nanosecond": 1e-9,
+                "nanoseconds": 1e-9,
+            }
+            parts = re.findall(
+                r"([+-]?\d+(?:\.\d+)?)\s*([A-Za-z]+)", text
+            )
+            consumed = re.sub(
+                r"([+-]?\d+(?:\.\d+)?)\s*([A-Za-z]+)", "", text
+            ).strip()
+            if not parts or consumed:
+                raise ValueError(f"invalid window {window!r}")
+            secs = 0.0
+            for amount, unit in parts:
+                factor = units.get(unit.lower())
+                if factor is None:
+                    raise ValueError(f"invalid window {window!r}")
+                secs += float(amount) * factor
         else:
             raise ValueError(
                 "window must be an int, timedelta or offset string"
@@ -877,7 +916,7 @@ class WindowOps:
         )
         if limit:
             sql += f" LIMIT {int(limit)}"
-        return await _fetch_df_rows(self.db, sql)
+        return await _fetch_table(self.db, sql)
 
     async def _merge_features(
         self,

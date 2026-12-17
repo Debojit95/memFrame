@@ -3,7 +3,7 @@
 Source: `src/wrappers/plots/bar_polar.py`
 
 `BarPolarWrapper` is the public bar polar plotting interface exposed through a
-`ContextManager`. It fetches the active backend table into a pandas DataFrame
+`ContextManager`. It fetches the active backend table
 for the requested columns, then delegates chart construction to
 `plotly.express.bar_polar`.
 

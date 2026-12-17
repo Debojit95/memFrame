@@ -3,6 +3,7 @@ import asyncio
 import pandas as pd
 
 from memframe import MemFrame
+from memframe.core.table import TableData
 from memframe.cache import record_call
 from memframe.wrappers.analytix.groupby_stats import GroupByStatsWrapper
 from memframe.wrappers.analytix.sorting import SortingWrapper
@@ -24,7 +25,7 @@ def _open(path, preview_rows):
         connection_params={"db_path": str(path)},
         deep_cache=True,
         preview_rows=preview_rows,
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     return mf
 
@@ -108,7 +109,7 @@ def test_groupby_actual_payload_is_sliced_on_hit(tmp_path):
         data_id = ctx._data_id
         first = GroupByStatsWrapper(ctx).groupby("g").agg({"v": ["sum"]})
         assert first["cache_kind"] == "actual"
-        assert len(first["result"]) == 5
+        assert len(first["result"].to_pandas()) == 5
     finally:
         asyncio.run(mf.aclose())
 
@@ -117,7 +118,7 @@ def test_groupby_actual_payload_is_sliced_on_hit(tmp_path):
         ctx = mf.set_active(data_id)
         second = GroupByStatsWrapper(ctx).groupby("g").agg({"v": ["sum"]})
         assert second["result_metadata"]["from_cache"] is True
-        assert len(second["result"]) == 3
+        assert len(second["result"].to_pandas()) == 3
     finally:
         asyncio.run(mf.aclose())
 
@@ -130,7 +131,7 @@ def test_groupby_preview_uses_ref_so_larger_preview_works(tmp_path):
         data_id = ctx._data_id
         first = GroupByStatsWrapper(ctx).groupby("g").agg({"v": ["sum"]})
         assert first["cache_kind"] == "ref"
-        assert len(first["result"]) == 3
+        assert len(first["result"].to_pandas()) == 3
     finally:
         asyncio.run(mf.aclose())
 
@@ -139,7 +140,7 @@ def test_groupby_preview_uses_ref_so_larger_preview_works(tmp_path):
         ctx = mf.set_active(data_id)
         second = GroupByStatsWrapper(ctx).groupby("g").agg({"v": ["sum"]})
         assert second["result_metadata"]["from_cache"] is True
-        assert len(second["result"]) == 5
+        assert len(second["result"].to_pandas()) == 5
     finally:
         asyncio.run(mf.aclose())
 
@@ -152,7 +153,7 @@ def test_sorting_preview_uses_ref_so_larger_preview_works(tmp_path):
         data_id = ctx._data_id
         first = SortingWrapper(ctx).sort_values(by="x", ascending=False)
         assert first["cache_kind"] == "ref"
-        assert len(first["result"]) == 3
+        assert len(first["result"].to_pandas()) == 3
     finally:
         asyncio.run(mf.aclose())
 
@@ -161,8 +162,8 @@ def test_sorting_preview_uses_ref_so_larger_preview_works(tmp_path):
         ctx = mf.set_active(data_id)
         second = SortingWrapper(ctx).sort_values(by="x", ascending=False)
         assert second["result_metadata"]["from_cache"] is True
-        assert len(second["result"]) == 20
-        assert second["result"]["x"].iloc[0] == 19
+        assert len(second["result"].to_pandas()) == 20
+        assert second["result"].to_pandas()["x"].iloc[0] == 19
     finally:
         asyncio.run(mf.aclose())
 
@@ -177,7 +178,7 @@ class _RawActualOps:
         return {
             "is_error": False,
             "cache_kind": "actual",
-            "result": pd.DataFrame({"x": [1, 2]}),
+            "result": TableData.from_records([{"x": 1}, {"x": 2}], columns=["x"]),
         }
 
 
@@ -190,7 +191,7 @@ def test_unmarked_actual_is_not_preview_sliced(tmp_path):
         first = asyncio.run(ops.do())
         second = asyncio.run(ops.do())
         assert second["result_metadata"]["from_cache"] is True
-        assert len(first["result"]) == 2
-        assert len(second["result"]) == 2
+        assert len(first["result"].to_pandas()) == 2
+        assert len(second["result"].to_pandas()) == 2
     finally:
         asyncio.run(mf.aclose())

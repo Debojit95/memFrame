@@ -62,7 +62,7 @@ def test_csv_retry_does_not_duplicate_flushed_chunks(tmp_path):
             num = "__-333333333333333333333333333__" if i == 55000 else str(i % 100)
             fh.write(f"{num},r{i}\n")
 
-    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     try:
         asyncio.run(m.aconnect())
         ctx = asyncio.run(m.aupload_csv(str(path)))
@@ -84,7 +84,7 @@ def test_bar_plot_caps_fetched_rows():
     df = pd.DataFrame(
         {"cat": [f"c{i % 7}" for i in range(10050)], "v": list(range(10050))}
     )
-    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     try:
         asyncio.run(m.aconnect())
         ctx = asyncio.run(m.aupload_df(df, filename="cap"))

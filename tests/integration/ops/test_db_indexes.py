@@ -313,7 +313,7 @@ def test_registry_has_no_index_cols(backend_config):
         instance = MemFrame(
             connection_type=backend_config["connection_type"],
             connection_params=backend_config.get("params", {}),
-        )
+        renderer="pandas")
         await instance.aconnect()
         try:
             backend = instance._backend

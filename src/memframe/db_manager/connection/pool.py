@@ -1,4 +1,5 @@
 import asyncio
+import datetime as _dt
 import logging
 import re
 import time
@@ -6,13 +7,14 @@ from abc import ABC, abstractmethod
 from contextlib import asynccontextmanager
 from typing import Any, List, Optional, Tuple
 
-import pandas as pd
 
 from memframe.core.ingestion.datatype_detector import Backend
 from memframe.exceptions import (
     BackendNotSupported, ConfigurationError, ConnectionNotReady,
 )
 
+
+from memframe.core.table import TableData
 
 logger = logging.getLogger("memFrame")
 
@@ -35,14 +37,16 @@ class BasePool(ABC):
     @abstractmethod
     async def fetchval(self, sql: str, *args) -> Any: ...
 
-    async def fetch_df(self, sql: str, *args):
-        """Execute a SELECT and return a pandas DataFrame."""
-        import pandas as pd
-
+    async def fetch_table(self, sql: str, *args) -> TableData:
+        """Execute a SELECT and return a renderer-neutral TableData."""
         rows = await self.fetch(sql, *args)
         if not rows:
-            return pd.DataFrame()
-        return pd.DataFrame.from_records(rows)
+            return TableData.empty_table([])
+        return TableData.from_records(rows)
+
+    async def fetch_df(self, sql: str, *args):
+        """Execute a SELECT and return a pandas DataFrame."""
+        return (await self.fetch_table(sql, *args)).to_pandas()
 
 
 class DuckDBPool(BasePool):
@@ -235,17 +239,34 @@ class DuckDBPool(BasePool):
         row = await self.fetchrow(sql, *args)
         return row[0] if row else None
 
-    async def fetch_df(self, sql: str, *args):
+    async def fetch_table(self, sql: str, *args) -> TableData:
         async with self._guarded():
-            df = self._require_conn().execute(sql, list(args)).df()
-            for col in df.columns:
-                if not pd.api.types.is_datetime64_any_dtype(df[col]):
-                    continue
-                series = df[col]
-                if getattr(series.dt, "tz", None) is not None:
-                    series = series.dt.tz_convert("UTC").dt.tz_localize(None)
-                df[col] = series.astype("datetime64[ns]")
-            return df
+            cursor = self._require_conn().execute(sql, list(args))
+            columns = (
+                [desc[0] for desc in cursor.description]
+                if cursor.description
+                else []
+            )
+            rows = [tuple(r) for r in cursor.fetchall()]
+        if not columns:
+            return TableData.empty_table([])
+        normalized = []
+        for row in rows:
+            normalized.append(
+                tuple(
+                    value.astimezone(_dt.timezone.utc).replace(tzinfo=None)
+                    if isinstance(value, _dt.datetime) and value.tzinfo is not None
+                    else value
+                    for value in row
+                )
+            )
+        return TableData.from_columns(
+            columns,
+            [[row[i] for row in normalized] for i in range(len(columns))],
+        )
+
+    async def fetch_df(self, sql: str, *args):
+        return (await self.fetch_table(sql, *args)).to_pandas()
 
 
 def _terminate_pool(pool) -> None:
@@ -407,9 +428,7 @@ class PostgresPool(BasePool):
             row = await conn.fetchrow(sql, *args)
             return tuple(row) if row else None
 
-    async def fetch_df(self, sql: str, *args):
-        import pandas as pd
-
+    async def fetch_table(self, sql: str, *args) -> TableData:
         await self._ensure()
         owned = self._txn_conn_for_current()
         if owned is not None:
@@ -418,11 +437,15 @@ class PostgresPool(BasePool):
             async with self._pool.acquire() as conn:
                 rows = await conn.fetch(sql, *args)
         if not rows:
-            return pd.DataFrame()
+            return TableData.empty_table([])
         columns = list(rows[0].keys())
-        return pd.DataFrame.from_records(
-            [tuple(r) for r in rows], columns=columns
+        return TableData.from_columns(
+            columns,
+            [[row[column] for row in rows] for column in columns],
         )
+
+    async def fetch_df(self, sql: str, *args):
+        return (await self.fetch_table(sql, *args)).to_pandas()
 
     async def fetchval(self, sql: str, *args) -> Any:
         row = await self.fetchrow(sql, *args)
@@ -530,13 +553,22 @@ class ClickHousePool(BasePool):
         row = await self.fetchrow(sql, *args)
         return row[0] if row else None
 
-    async def fetch_df(self, sql: str, *args):
-        import pandas as pd
-
+    async def fetch_table(self, sql: str, *args) -> TableData:
         await self._ensure()
         result = await self._client.query(sql, parameters=args if args else None)
-        columns = getattr(result, "column_names", None)
-        return pd.DataFrame(result.result_rows, columns=columns)
+        columns = list(getattr(result, "column_names", None) or [])
+        rows = result.result_rows
+        if not columns:
+            return TableData.empty_table([])
+        if not rows:
+            return TableData.empty_table(columns)
+        return TableData.from_columns(
+            columns,
+            [[row[i] for row in rows] for i in range(len(columns))],
+        )
+
+    async def fetch_df(self, sql: str, *args):
+        return (await self.fetch_table(sql, *args)).to_pandas()
 
     async def insert(self, table, rows, database=None, column_names=None):
         await self._ensure()

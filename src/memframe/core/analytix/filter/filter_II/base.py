@@ -2,7 +2,7 @@ from typing import Any, Dict, List, Optional, Union, TYPE_CHECKING
 import re
 import traceback
 
-from memframe.core.analytix._fetch import fetch_df as _fetch_df_rows
+from memframe.core.analytix._fetch import fetch_table as _fetch_table
 from memframe.core.analytix.filter.filter_I import Predicate, SQLContext
 from memframe.core.indexing import (
     MF_IDX, assert_user_columns, mf_idx_sql_type, select_mf_idx_dtype,
@@ -334,7 +334,7 @@ class DataFilteringOps:
                     limit = getattr(self.db, "preview_rows", None)
                     if limit:
                         sql += f" LIMIT {int(limit)}"
-                    sample = await _fetch_df_rows(self.db, sql)
+                    sample = await _fetch_table(self.db, sql)
                     return self._success_response(
                         "Filter applied successfully", sample, **extras
                     )
@@ -342,7 +342,7 @@ class DataFilteringOps:
                 async def iterator():
                     offset = 0
                     while True:
-                        df = await _fetch_df_rows(self.db, 
+                        df = await _fetch_table(self.db, 
                             f"{join_sql} LIMIT {chunk_size} OFFSET {offset}"
                         )
                         if df.empty:

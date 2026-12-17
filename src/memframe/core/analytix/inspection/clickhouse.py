@@ -1,6 +1,6 @@
 from typing import Dict, List, Any
-import pandas as pd
 
+from memframe.core.table import TableData
 from memframe.core.analytix.inspection.base import GeneralTableOps
 from memframe.core.indexing import MF_IDX
 from memframe.utils.helper import SQLIdentifierSanitizer
@@ -104,29 +104,32 @@ class ClickHouseTableOps(GeneralTableOps):
     def _row_to_list(self, row: Any, columns: List[str]) -> List[Any]:
         return [row[c] for c in columns]
 
-    def _sql_type_for_series(self, series: pd.Series) -> str:
+    def _sql_type_for_series(self, series: Any) -> str:
         # ponytail: ClickHouse non-Nullable columns can't store NULL — they
         # coerce None to "" (String) or 1970-01-01 (DateTime). Wrap in
         # Nullable(...) when the series has any NA values.
-        nullable = bool(series.isna().any())
+        if hasattr(series, "tolist"):
+            values = series.tolist()
+        else:
+            values = list(series)
+        nullable = any(
+            value is None
+            or (isinstance(value, float) and value != value)
+            for value in values
+        )
 
         def _ch(t: str) -> str:
             return f"Nullable({t})" if nullable else t
 
-        dtype = series.dtype
-        if pd.api.types.is_bool_dtype(dtype):
-            return _ch("UInt8")
-        if pd.api.types.is_integer_dtype(dtype):
-            return _ch("Int64")
-        if pd.api.types.is_float_dtype(dtype):
-            return _ch("Float64")
-        if pd.api.types.is_datetime64_any_dtype(dtype):
-            return _ch("DateTime")
-        if pd.api.types.is_object_dtype(dtype):
-            values = [v for v in series if not pd.isna(v)]
-            if values and all(isinstance(v, bool) for v in values):
-                return _ch("UInt8")
-        return _ch("String")
+        inferred = self._sql_type_for_values(values)
+        return _ch(
+            {
+                "BOOLEAN": "UInt8",
+                "BIGINT": "Int64",
+                "DOUBLE PRECISION": "Float64",
+                "TIMESTAMP": "DateTime",
+            }.get(inferred, "String")
+        )
 
     def _normalize_cell_value(self, value: Any) -> Any:
         value = super()._normalize_cell_value(value)
@@ -204,7 +207,7 @@ class ClickHouseTableOps(GeneralTableOps):
             sample_rows = await self._fetch(f"SELECT * FROM {t1} LIMIT 10")
             records = self._rows_to_records(sample_rows)
             records = await self._normalize_records_by_type(records, table, schema)
-            sample_df = pd.DataFrame.from_records(records)
+            sample_df = TableData.from_records(records)
 
             return self._success_response(
                 result=sample_df,

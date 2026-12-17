@@ -411,7 +411,7 @@ operation envelope; single-function calls also carry `new_column`:
 {
     "is_error": False,
     "message": "Rolling mean on 'sales' grouped by ['region'] (window=2)",
-    "result": <pandas.DataFrame>,
+    "result": <TableData>,
     "new_table": "ab12CD",                     # source table (ref target)
     "new_columns": ["sales_rolling_mean_w2_by_region"],
     "new_column": "sales_rolling_mean_w2_by_region",   # single-function calls only

@@ -10,10 +10,10 @@ import json
 import traceback
 from typing import Any, Dict, List, Optional, Union
 
-import pandas as pd
 from datetime import datetime, timezone
 
-from memframe.core.analytix._fetch import fetch_df as _fetch_df_rows
+from memframe.core.table import TableData
+from memframe.core.analytix._fetch import fetch_table as _fetch_table
 from memframe.core.indexing import assert_user_column
 from memframe.core.analytix._generated import assert_owned_columns, markers_table
 from memframe.db_manager.adapters.base import DatabaseAdapter
@@ -302,7 +302,7 @@ class GroupbyCumulativeOps:
     # ------------------------------------------------------------------
     def _success_response(
         self, message: str,
-        result: pd.DataFrame,
+        result: TableData,
         new_table: str,
         new_columns: List[str],
         group_cols: List[str],
@@ -447,9 +447,9 @@ class GroupbyCumulativeOps:
             limit = getattr(self.db, "preview_rows", None)
             if limit:
                 sql += f" LIMIT {int(limit)}"
-            sample = await _fetch_df_rows(self.db, sql)
+            sample = await _fetch_table(self.db, sql)
             if sample.empty and not len(sample.columns):
-                sample = pd.DataFrame(columns=cols_to_fetch)
+                sample = TableData.empty_table(cols_to_fetch)
 
             order_desc = ", ".join(safe_orders) if order_cols else "default row order"
             group_desc = ", ".join(safe_groups)

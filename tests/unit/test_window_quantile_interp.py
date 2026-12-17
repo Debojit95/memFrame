@@ -16,7 +16,7 @@ def ctx():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe
@@ -53,7 +53,7 @@ def test_rolling_interpolation_matches_pandas(ctx, interpolation, q, window):
         min_periods=1, func_kwargs=_fkwargs(interpolation),
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("o")
+    got = response["result"].to_pandas().sort_values("o")
     column = [c for c in got.columns if c.startswith("x_rolling")][0]
     expected = frame["x"].rolling(window, min_periods=1).quantile(
         q, interpolation=interpolation
@@ -75,7 +75,7 @@ def test_expanding_interpolation_matches_pandas(ctx, interpolation):
         min_periods=1, func_kwargs=_fkwargs(interpolation),
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("o")
+    got = response["result"].to_pandas().sort_values("o")
     column = [c for c in got.columns if c.startswith("x_expanding")][0]
     expected = frame["x"].expanding(min_periods=1).quantile(
         0.25, interpolation=interpolation
@@ -100,7 +100,7 @@ def test_interpolation_edge_cases(ctx):
             min_periods=3, func_kwargs=_fkwargs(interpolation),
         )
         assert response["is_error"] is False, response.get("failed_funcs")
-        got = response["result"].sort_values("o")
+        got = response["result"].to_pandas().sort_values("o")
         column = [c for c in got.columns if c.startswith("x_rolling")][0]
         values[interpolation] = got[column].to_numpy(dtype=float)
     for interpolation in INTERPOLATIONS:
@@ -116,7 +116,7 @@ def test_interpolation_edge_cases(ctx):
             column="x", window=3, func="quantile", q=q, order_by="o",
             min_periods=3, func_kwargs=_fkwargs("nearest"),
         )
-        got = response["result"].sort_values("o")
+        got = response["result"].to_pandas().sort_values("o")
         column = [c for c in got.columns if c.startswith("x_rolling")][0]
         expected = frame["x"].rolling(3, min_periods=3).quantile(
             q, interpolation="nearest"
@@ -132,7 +132,7 @@ def test_interpolation_edge_cases(ctx):
             column="x", window=4, func="quantile", q=q, order_by="o",
             min_periods=1, func_kwargs=_fkwargs("lower"),
         )
-        got = response["result"].sort_values("o")
+        got = response["result"].to_pandas().sort_values("o")
         column = [c for c in got.columns if c.startswith("x_rolling")][0]
         expected = frame["x"].rolling(4, min_periods=1).quantile(
             q, interpolation="lower"
@@ -156,7 +156,7 @@ def test_interpolation_center_closed_and_time(ctx, interpolation):
         func_kwargs=_fkwargs(interpolation),
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("o")
+    got = response["result"].to_pandas().sort_values("o")
     column = [c for c in got.columns if c.startswith("x_rolling")][0]
     expected = frame["x"].rolling(
         4, min_periods=1, center=True, closed="both"
@@ -171,7 +171,7 @@ def test_interpolation_center_closed_and_time(ctx, interpolation):
         min_periods=1, func_kwargs=_fkwargs(interpolation),
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("t")
+    got = response["result"].to_pandas().sort_values("t")
     column = [c for c in got.columns if c.startswith("x_rolling")][0]
     expected = frame.set_index("t", drop=False)["x"].rolling(
         "3D", min_periods=1
@@ -201,7 +201,7 @@ def test_grouped_interpolation_matches_pandas(ctx, interpolation):
             )
         )
         assert response["is_error"] is False, response.get("failed_funcs")
-        got = response["result"].sort_values(["g", "o"])
+        got = response["result"].to_pandas().sort_values(["g", "o"])
         column = [c for c in got.columns if "q0.5" in c][0]
 
         expected = pd.concat(
@@ -230,7 +230,7 @@ def test_interpolation_min_periods_gate(ctx):
             func_kwargs=_fkwargs(interpolation),
         )
         assert response["is_error"] is False, response.get("failed_funcs")
-        got = response["result"].sort_values("o")
+        got = response["result"].to_pandas().sort_values("o")
         column = [c for c in got.columns if c.startswith("x_rolling")][0]
         expected = frame["x"].rolling(3).quantile(
             0.5, interpolation=interpolation
@@ -249,7 +249,7 @@ def test_interpolation_min_periods_gate(ctx):
             func_kwargs=_fkwargs(interpolation),
         )
         assert response["is_error"] is False, response.get("failed_funcs")
-        got = response["result"].sort_values("o")
+        got = response["result"].to_pandas().sort_values("o")
         column = [c for c in got.columns if c.startswith("x_rolling")][0]
         assert got[column].isna().all()
 
@@ -261,7 +261,7 @@ def test_median_stays_linear(ctx):
         column="x", window=3, func="median", order_by="o"
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("o")
+    got = response["result"].to_pandas().sort_values("o")
     np.testing.assert_allclose(
         got["x_rolling_median_w3"].to_numpy(dtype=float),
         frame["x"].rolling(3).median().to_numpy(),

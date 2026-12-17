@@ -20,7 +20,7 @@ def test_entrypoints_are_real_methods():
 def test_chat_without_enable_agent_raises():
     from memframe.client import MemFrame
 
-    m = MemFrame()
+    m = MemFrame(renderer="pandas")
     ops = m._ops()
     with pytest.raises(RuntimeError, match="enable_agent"):
         ops.chat("hello")
@@ -29,7 +29,7 @@ def test_chat_without_enable_agent_raises():
 def test_aenable_agent_stores_settings():
     from memframe.client import MemFrame
 
-    m = MemFrame()
+    m = MemFrame(renderer="pandas")
     settings = asyncio.run(m.aenable_agent(api_key="k"))
     assert isinstance(settings, AISettings)
     assert m._ai_settings is settings
@@ -41,7 +41,7 @@ def test_aenable_agent_stores_settings():
 def test_aenable_agent_requires_api_key():
     from memframe.client import MemFrame
 
-    m = MemFrame()
+    m = MemFrame(renderer="pandas")
     with pytest.raises(ValidationError):
         asyncio.run(m.aenable_agent())
 
@@ -49,7 +49,7 @@ def test_aenable_agent_requires_api_key():
 def test_aenable_agent_defaults_when_only_api_key_given():
     from memframe.client import MemFrame
 
-    m = MemFrame()
+    m = MemFrame(renderer="pandas")
     settings = asyncio.run(m.aenable_agent(api_key="k"))
     assert settings.provider == "openai"
     assert settings.model == "gpt-5.5"
@@ -58,7 +58,7 @@ def test_aenable_agent_defaults_when_only_api_key_given():
 def test_enable_agent_sync_form():
     from memframe.client import MemFrame
 
-    m = MemFrame()
+    m = MemFrame(renderer="pandas")
     settings = m.enable_agent(provider="anthropic", model="claude-x", api_key="sk-ant-...")
     assert isinstance(settings, AISettings)
     assert m._ai_settings is settings

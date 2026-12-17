@@ -150,7 +150,7 @@ def synced_memframe(backend_config, tmp_path):
     mf = MemFrame(
         connection_type=backend_config["connection_type"],
         connection_params=params,
-    )
+    renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         yield mf

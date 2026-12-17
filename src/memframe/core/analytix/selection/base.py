@@ -13,9 +13,8 @@ import traceback
 from collections.abc import Mapping
 from datetime import date, datetime
 
-import pandas as pd
-
-from memframe.core.analytix._fetch import fetch_df as _fetch_df_rows
+from memframe.core.table import TableData
+from memframe.core.analytix._fetch import fetch_table as _fetch_table
 from memframe.db_manager.adapters.base import DatabaseAdapter
 from memframe.core.indexing import HIDDEN_COLUMNS
 from memframe.utils.helper import SQLIdentifierSanitizer
@@ -88,7 +87,7 @@ class DataSelectionOps:
         table: str,
         schema: str,
         columns: Union[str, List[str]] = "*",
-    ) -> pd.DataFrame:
+    ) -> TableData:
         qualified = self._qualified_table(table, schema)
         if columns == "*":
             col_clause = "*"
@@ -101,7 +100,7 @@ class DataSelectionOps:
         limit = getattr(self.db, "preview_rows", None)
         if limit:
             sql += f" LIMIT {int(limit)}"
-        return await _fetch_df_rows(self.db, sql)
+        return await _fetch_table(self.db, sql)
 
     async def _fetch_in_chunks(
         self,
@@ -121,7 +120,7 @@ class DataSelectionOps:
         offset = 0
         while True:
             query = f"SELECT {col_clause} FROM {qualified} LIMIT {chunk_size} OFFSET {offset}"
-            df = await _fetch_df_rows(self.db, query)
+            df = await _fetch_table(self.db, query)
             if df.empty:
                 break
             yield df
@@ -202,18 +201,29 @@ class DataSelectionOps:
 
     def _normalize_asof_value(self, value, column_kind: str):
         if column_kind in {"date", "timestamp"}:
-            ts = pd.Timestamp(value)
+            ts = self._parse_asof_timestamp(value)
             if column_kind == "date":
                 return ts.date()
-            return ts.to_pydatetime()
+            return ts
         if column_kind == "numeric":
             if isinstance(value, str):
-                parsed = pd.to_numeric(value)
-                if hasattr(parsed, "item"):
-                    return parsed.item()
+                parsed = float(value)
+                if parsed.is_integer():
+                    return int(parsed)
                 return parsed
             return value
         return value
+
+    @staticmethod
+    def _parse_asof_timestamp(value):
+        if isinstance(value, datetime):
+            return value
+        if isinstance(value, date):
+            return datetime(value.year, value.month, value.day)
+        text = str(value).strip()
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        return datetime.fromisoformat(text)
 
     # ------------------------------------------------------------------
     # Backend dialect hooks (DuckDB defaults; PG/ClickHouse override)
@@ -232,7 +242,7 @@ class DataSelectionOps:
 
     def _serialize_asof_where(self, normalized: Any) -> Any:
         if isinstance(normalized, datetime):
-            return str(pd.Timestamp(normalized))
+            return normalized.isoformat(sep=" ")
         if isinstance(normalized, date):
             return str(normalized)
         return normalized
@@ -285,15 +295,13 @@ class DataSelectionOps:
                 return self._error_response(f"Column '{on}' does not exist")
             on_kind = self._classify_column_type(column_types[safe_on])
 
-            if isinstance(where, (str, pd.Timestamp, datetime, date)):
+            if isinstance(where, (str, datetime, date)):
                 where_vals = [self._normalize_asof_where_value(where, on_kind)]
-                is_scalar = True
             else:
                 where_vals = [
                     self._normalize_asof_where_value(w, on_kind)
                     for w in where
                 ]
-                is_scalar = False
 
             all_cols = await self._get_all_columns(table, schema)
             if subset is None:
@@ -327,17 +335,10 @@ class DataSelectionOps:
                 else:
                     result_rows.append(tuple([None] * len(all_cols)))
 
-            df = pd.DataFrame(result_rows, columns=all_cols)
-            if is_scalar and not df.empty:
-                sample = df.iloc[0]
-            elif is_scalar:
-                sample = pd.Series(index=all_cols, dtype="object")
-            else:
-                sample = df
-
+            df = TableData.from_records(result_rows, columns=all_cols)
             return self._success_response(
                 f"asof on {where} using column '{on}'",
-                sample,
+                df,
                 where=where,
                 subset=subset,
                 on=on,
@@ -439,15 +440,17 @@ class DataSelectionOps:
             if not valid:
                 return self._success_response(
                     "get: no matching columns",
-                    sample_df=pd.DataFrame({k: [default] for k in keys}),
+                    sample_df=TableData.from_records(
+                        [{k: default for k in keys}], columns=keys
+                    ),
                     default=default,
                 )
             quoted_cols = ", ".join(self._quote(c) for c in valid)
             sql = f"SELECT {quoted_cols} FROM {self._qualified_table(table, schema)}"
-            df = await _fetch_df_rows(self.db, sql)
+            df = await _fetch_table(self.db, sql)
             for k in keys:
                 if k not in valid:
-                    df[k] = default
+                    df = df.with_column(k, [default] * len(df))
             return self._success_response("get columns", sample_df=df)
         except Exception as e:
             return self._error_response(f"get error: {str(e)}\n{traceback.format_exc()}")
@@ -531,7 +534,7 @@ class DataSelectionOps:
                 )
             else:
                 sql = f"SELECT {quoted_cols} FROM {self._qualified_table(table, schema)}"
-                df = await _fetch_df_rows(self.db, sql)
+                df = await _fetch_table(self.db, sql)
                 return self._success_response(
                     f"select_dtypes (read-only) include={include} exclude={exclude}",
                     sample_df=df,
@@ -613,7 +616,7 @@ class DataSelectionOps:
                         new_table=new_table,
                         row_filter=row_where,
                     )
-                df = await _fetch_df_rows(self.db, sql, *row_params)
+                df = await _fetch_table(self.db, sql, *row_params)
                 return self._success_response(
                     "iloc selection (read-only, filtered)", sample_df=df
                 )
@@ -709,7 +712,7 @@ class DataSelectionOps:
                 col_indices=col_pos,
             )
         else:
-            df = await _fetch_df_rows(self.db, sql)
+            df = await _fetch_table(self.db, sql)
             return self._success_response(
                 f"iloc rows {row_pos} cols {col_pos} (read-only)",
                 sample_df=df,

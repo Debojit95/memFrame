@@ -51,7 +51,7 @@ def test_sync_from_shared_loop_raises_with_guidance():
 
 
 def test_duckdb_connection_reused_for_sync_calls_from_running_loop():
-    mf = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    mf = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         conn_before = mf._pool.conn
@@ -93,7 +93,7 @@ def test_duckdb_pool_guard_before_connect():
 def test_aconnect_failure_cleans_up_and_allows_retry(monkeypatch):
     import memframe.db_manager.connection.connector as connector_mod
 
-    mf = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    mf = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
 
     def broken_backend(*args, **kwargs):
         raise RuntimeError("backend init exploded")
@@ -117,7 +117,7 @@ def test_aconnect_failure_cleans_up_and_allows_retry(monkeypatch):
 
 
 def test_context_snapshots_active_dataset_at_creation():
-    mf = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    mf = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         loose = mf.memFrame()  # nothing active yet -> stays None, follows later
@@ -155,7 +155,7 @@ def _check_uploads_isolated(mf, ctx_a, ctx_b, res_a, res_b):
 
 
 def test_concurrent_duckdb_uploads_stay_isolated():
-    mf = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    mf = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(mf.aconnect())
     try:
         async def _go():
@@ -176,7 +176,7 @@ def test_concurrent_duckdb_uploads_stay_isolated():
 
 def test_concurrent_duckdb_uploads_with_slow_pool():
     """Same as above but every pool call yields, maximizing the interleave window."""
-    mf = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    mf = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(mf.aconnect())
     pool = mf._backend.pool
     orig_execute = pool.execute

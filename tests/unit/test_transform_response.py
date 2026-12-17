@@ -13,7 +13,7 @@ def transform_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -40,7 +40,7 @@ def test_scale_success_returns_canonical_envelope(transform_context):
     assert response["error_message"] is None
     assert response["involved_cols"] == ["age"]
     assert response["generated_cols"] == ["transformed_age_standardized"]
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
     assert response["new_table"]
 
 
@@ -50,7 +50,7 @@ def test_onehot_success_returns_generated_cols(transform_context):
     assert response["is_error"] is False
     assert response["involved_cols"] == ["city"]
     assert len(response["generated_cols"]) == 2
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
     assert response["new_table"]
 
 
@@ -67,49 +67,49 @@ def test_robust_scale_returns_canonical(transform_context):
     response = TransformWrapper(transform_context).robust_scale("age")
     assert response["is_error"] is False
     assert response["generated_cols"] == ["transformed_age_robust"]
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_maxabs_scale_range(transform_context):
     response = TransformWrapper(transform_context).maxabs_scale("age")
     assert response["is_error"] is False
     assert response["generated_cols"] == ["transformed_age_maxabs"]
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_normalize_sign(transform_context):
     response = TransformWrapper(transform_context).normalize("age")
     assert response["is_error"] is False
     assert response["generated_cols"] == ["transformed_age_normalized"]
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_log_transform_null_on_nonpositive(transform_context):
     response = TransformWrapper(transform_context).log_transform("age", base="e", epsilon=0)
     assert response["is_error"] is False
     assert response["generated_cols"] == ["transformed_age_log"]
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_quantile_transform_returns_canonical(transform_context):
     response = TransformWrapper(transform_context).quantile_transform("age")
     assert response["is_error"] is False
     assert response["generated_cols"] == ["transformed_age_quantile"]
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_power_transform_returns_canonical(transform_context):
     response = TransformWrapper(transform_context).power_transform("age")
     assert response["is_error"] is False
     assert response["generated_cols"] == ["transformed_age_power"]
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_ordinal_encode_returns_canonical(transform_context):
     response = TransformWrapper(transform_context).ordinal_encode("city")
     assert response["is_error"] is False
     assert response["generated_cols"] == ["transformed_city_ordinal"]
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_context_exposes_transform_methods(transform_context):

@@ -65,6 +65,8 @@ def assert_ok(response):
     assert response["is_error"] is False, (
         response.get("failed_funcs") or response.get("error_message")
     )
+    if hasattr(response["result"], "to_pandas"):
+        response["result"] = response["result"].to_pandas()
     assert isinstance(response["result"], pd.DataFrame)
 
 

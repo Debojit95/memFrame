@@ -13,7 +13,7 @@ def cleaning_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -67,7 +67,7 @@ def test_cleaning_success_uses_result_and_preserves_metadata(cleaning_context):
 
     assert response["is_error"] is False
     assert response["error_message"] is None
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
     assert response["involved_cols"] == ["value"]
     assert response["generated_cols"]
     assert response["fill_mode"] == "MEAN"
@@ -91,7 +91,7 @@ def test_fillna_mean_after_to_numeric_with_leading_null_rows():
             "x": list(range(16)),
         }
     )
-    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         ctx = memframe.upload_df(df, filename="fillna_leading_nulls")
@@ -112,7 +112,7 @@ def interpolate_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -133,7 +133,7 @@ def _interp_values(ctx, column, **kwargs):
     assert response["is_error"] is False, response["error_message"]
     assert response["fill_mode"] == "LINEAR"
     assert response["generated_cols"] == [f"cleaned_{column}_interpolated"]
-    return response["result"][f"cleaned_{column}_interpolated"].tolist()
+    return response["result"].to_pandas()[f"cleaned_{column}_interpolated"].tolist()
 
 
 def test_interpolate_linear_forward(interpolate_context):
@@ -164,7 +164,7 @@ def test_interpolate_limit_area(interpolate_context):
 
 def test_interpolate_limit():    # 3-long NaN run: limit=1 fills from the fill edge only (pandas vectors).
     df = pd.DataFrame({"v": [None, None, 5.0, None, None, None, 13.0, None, None]})
-    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         ctx = memframe.upload_df(df, filename="interpolate_limit")
@@ -175,7 +175,7 @@ def test_interpolate_limit():    # 3-long NaN run: limit=1 fills from the fill e
             assert response["is_error"] is False, response["error_message"]
             return [
                 None if v is None or (isinstance(v, float) and pd.isna(v)) else v
-                for v in response["result"]["cleaned_v_interpolated"].tolist()
+                for v in response["result"].to_pandas()["cleaned_v_interpolated"].tolist()
             ]
 
         assert _vals() == [None, None, 5.0, 7.0, 9.0, 11.0, 13.0, 13.0, 13.0]
@@ -208,7 +208,7 @@ def duplicated_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -229,7 +229,7 @@ def _dup_mask(ctx, **kwargs):
     response = CleaningWrapper(ctx).duplicated(**kwargs)
     assert response["is_error"] is False, response["error_message"]
     assert response["generated_cols"] == ["duplicated"]
-    return response["result"]["duplicated"].tolist()
+    return response["result"].to_pandas()["duplicated"].tolist()
 
 
 def test_duplicated_keep_modes(duplicated_context):
@@ -259,7 +259,7 @@ def replace_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -279,7 +279,7 @@ def replace_context():
 def _replace_values(ctx, col, **kwargs):
     response = CleaningWrapper(ctx).replace(column=col, **kwargs)
     assert response["is_error"] is False, response["error_message"]
-    frame = response["result"]
+    frame = response["result"].to_pandas()
     cols = [col] if isinstance(col, str) else response["involved_cols"]
     return {
         c: [None if v is None or (isinstance(v, float) and pd.isna(v)) else v
@@ -341,13 +341,13 @@ def test_interpolate_order_by():
     # physical order and month order disagree: values must follow the
     # declared sequence while rows keep their positions.
     df = pd.DataFrame({"m": [10, 1, 4, 7], "v": [None, 0.0, None, 6.0]})
-    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         ctx = memframe.upload_df(df, filename="interpolate_order_by")
         wrapper = CleaningWrapper(ctx)
 
-        physical = wrapper.interpolate("v")["result"]["cleaned_v_interpolated"].tolist()
+        physical = wrapper.interpolate("v")["result"].to_pandas()["cleaned_v_interpolated"].tolist()
         assert physical[1:] == [0.0, 3.0, 6.0]
         assert pd.isna(physical[0])
 
@@ -355,7 +355,7 @@ def test_interpolate_order_by():
             response = wrapper.interpolate("v", **kwargs)
             assert response["is_error"] is False, response["error_message"]
             assert response["order_by"] == ["m"]
-            assert response["result"]["cleaned_v_interpolated"].tolist() == [6.0, 0.0, 3.0, 6.0]
+            assert response["result"].to_pandas()["cleaned_v_interpolated"].tolist() == [6.0, 0.0, 3.0, 6.0]
 
         # pandas parity: sort, interpolate, map back to original positions
         expected = df.sort_values("m")["v"].interpolate()

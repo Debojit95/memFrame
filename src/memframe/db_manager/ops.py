@@ -8,6 +8,7 @@ from memframe.core.indexing import mf_idx_sql_type, select_mf_idx_dtype
 from memframe.core.ingestion.datatype_detector import _generate_6char_id
 from memframe.db_manager.context import ContextManager
 from memframe.utils.async_sync import async_to_sync
+from memframe.utils.render import render_table
 
 logger = logging.getLogger("memFrame")
 
@@ -582,9 +583,10 @@ class OpsMixin:
             cached = manager._decode_actual(
                 prow[0], manager._payload_from_backend(prow[1], self._backend)
             )
-            return manager._make_hit_response(
+            rendered = manager._make_hit_response(
                 payload, cached, envelope=envelope, kind="actual"
             )["result"]
+            return render_table(rendered, getattr(self, "renderer", "inline"))
 
         if cache_kind == "ref":
             cols = manager._as_list(result_cols) or manager._ref_columns({
@@ -607,9 +609,10 @@ class OpsMixin:
                 raise DataNotFound(
                     f"No stored result for operation {opidx} of data_id {data_id}"
                 )
-            return manager._make_hit_response(
+            rendered = manager._make_hit_response(
                 payload, cached, target_table, target_schema, envelope, kind="ref"
             )["result"]
+            return render_table(rendered, getattr(self, "renderer", "inline"))
 
         # Legacy rows (cache_kind NULL) predate ref/actual bookkeeping and may
         # still point at a generated table kept on disk.
@@ -619,10 +622,11 @@ class OpsMixin:
             )
             cached = await manager._load_generated_table(self._backend, qualified)
             if cached is not None:
-                return manager._make_hit_response(
+                rendered = manager._make_hit_response(
                     payload, cached, generated,
                     schema or self._backend.cache_schema, envelope, kind="ref",
                 )["result"]
+                return render_table(rendered, getattr(self, "renderer", "inline"))
 
         raise DataNotFound(
             f"No stored result for operation {opidx} of data_id {data_id}"

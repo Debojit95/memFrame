@@ -4,12 +4,50 @@ from datetime import datetime, timezone
 import traceback
 
 import numpy as np
-import pandas as pd
-from memframe.core.analytix._fetch import fetch_df as _fetch_df_rows
+from memframe.core.table import TableData
+from memframe.core.analytix._fetch import fetch_table as _fetch_table
 from memframe.db_manager.adapters.base import DatabaseAdapter
 from memframe.core.indexing import assert_user_column
 from memframe.utils.helper import SQLIdentifierSanitizer
 from memframe.core.analytix._response import fail, ok
+
+
+def _assoc_matrix(data: np.ndarray, kind: str) -> np.ndarray:
+    """Compute a pairwise-complete correlation or covariance matrix."""
+    n = data.shape[1]
+    out = np.full((n, n), np.nan, dtype=np.float64)
+    for i in range(n):
+        for j in range(i, n):
+            mask = ~np.isnan(data[:, i]) & ~np.isnan(data[:, j])
+            x = data[mask, i]
+            y = data[mask, j]
+            if len(x) == 0:
+                value = np.nan
+            elif kind == "cov":
+                if len(x) < 2:
+                    value = np.nan
+                else:
+                    value = float(np.cov(x, y, ddof=1)[0, 1])
+            else:
+                if len(x) < 2 or x.std() == 0 or y.std() == 0:
+                    value = np.nan
+                else:
+                    value = float(np.corrcoef(x, y)[0, 1])
+            out[i, j] = out[j, i] = value
+    return out
+
+
+def _matrix_table(values: np.ndarray, columns: List[str]) -> TableData:
+    records = [
+        [values[i, j] for j in range(len(columns))]
+        for i in range(len(columns))
+    ]
+    return TableData.from_records(
+        records,
+        columns=columns,
+        index=columns,
+        index_names=(None,),
+    )
 
 
 class DataStatsOps:
@@ -31,7 +69,7 @@ class DataStatsOps:
         safe_schema = SQLIdentifierSanitizer.sanitize(schema)
         return f'{self.db.quote_identifier(safe_schema)}.{self.db.quote_identifier(safe_table)}'
 
-    async def _fetch_data(self, table: str, schema: str, columns: Any='*', limit: Optional[int]=None) -> pd.DataFrame:
+    async def _fetch_data(self, table: str, schema: str, columns: Any='*', limit: Optional[int]=None) -> TableData:
         """Return a DataFrame sample of the table for the response."""
         qualified = self._qualified_table(table, schema)
         if columns is None or (isinstance(columns, str) and columns.strip() == '*'):
@@ -50,7 +88,7 @@ class DataStatsOps:
         sql = f'SELECT {column_clause} FROM {qualified}'
         if limit is not None:
             sql += f' LIMIT {int(limit)}'
-        return await _fetch_df_rows(self.db, sql)
+        return await _fetch_table(self.db, sql)
 
     def _success_response(self, message: str, involved_cols: Optional[List[str]]=None, generated_cols: Optional[List[str]]=None, result: Any=None, **extra) -> Dict[str, Any]:
         return ok(message, involved_cols, generated_cols, result, **extra)
@@ -306,8 +344,8 @@ class DataStatsOps:
             async for record in self.db.fetch_iter(sql, chunk_size=2000):
                 arr[r] = [np.nan if record[c] is None else record[c] for c in cols]
                 r += 1
-            df = pd.DataFrame(arr, columns=cols)
-            mat = df.corr() if kind == 'corr' else df.cov()
+            data = arr.copy()
+            mat = _matrix_table(_assoc_matrix(data, kind), cols)
             msg = f'Computed {kind} matrix for {n} columns (streamed in-memory)'
             return self._success_response(msg, columns, result=mat)
         except Exception as e:
@@ -633,10 +671,13 @@ class DataStatsOps:
                 for k, (i, j) in enumerate(batch):
                     val = row.get(f'v_{k}') if row else None
                     results[i, j] = val if val is not None else float('nan')
-            mat = [[results.get((min(i, j), max(i, j))) for j in range(n)] for i in range(n)]
-            df = pd.DataFrame(mat, index=columns, columns=columns)
+            mat_values = np.array(
+                [[results.get((min(i, j), max(i, j))) for j in range(n)] for i in range(n)],
+                dtype=np.float64,
+            )
+            mat = _matrix_table(mat_values, columns)
             msg = f'Computed {agg_fn} matrix for {n} columns'
-            return self._success_response(msg, columns, result=df)
+            return self._success_response(msg, columns, result=mat)
         except Exception as e:
             return self._error_response(f'multi_column_assoc_matrix error: {str(e)}\n{traceback.format_exc()}', columns)
 

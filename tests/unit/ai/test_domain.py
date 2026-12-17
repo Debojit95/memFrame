@@ -10,7 +10,7 @@ from memframe_ai.sessions import store
 
 @pytest.fixture
 def session():
-    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    m = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(m.aconnect())
     df = pd.DataFrame(
         {

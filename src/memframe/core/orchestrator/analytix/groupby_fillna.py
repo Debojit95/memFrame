@@ -4,10 +4,10 @@ Group-by fillna orchestrator (moved out of groupby_stats).
 
 from typing import Any, Dict, List, Optional, Union
 
-import numpy as np
-import pandas as pd
 
+from memframe.core.table import TableData
 from memframe.core.analytix.groupby_cleaning import make_groupby_cleaning_ops
+from memframe.core.analytix._fetch import sample_column_values
 from memframe.core.indexing import MF_IDX
 from memframe.core.ingestion.datatype_detector import DatatypeDetector
 from memframe.cache import record_call
@@ -45,17 +45,16 @@ class GroupByFillnaOrchestrator:
         if not isinstance(result, dict) or result.get("is_error"):
             return result
         df = result.get("result")
-        if isinstance(df, pd.DataFrame) and len(df):
+        if isinstance(df, TableData) and len(df):
             try:
                 idx_df = await ops._fetch_data(
                     table, schema, columns=[MF_IDX]
                 )
                 if len(idx_df) == len(df):
                     result["result"] = (
-                        df.assign(**{MF_IDX: idx_df[MF_IDX].values})
-                        .sort_values(MF_IDX)
-                        .drop(columns=[MF_IDX])
-                        .reset_index(drop=True)
+                        df.with_column(MF_IDX, idx_df.column(MF_IDX))
+                        .sort_by(MF_IDX)
+                        .drop_columns([MF_IDX])
                     )
             except Exception:
                 pass
@@ -76,7 +75,7 @@ class GroupByFillnaOrchestrator:
         sample_df = await ops._fetch_data(table, schema, columns=[column], limit=10)
         if sample_df.empty:
             return "categorical"
-        series = sample_df[column].replace("", np.nan)
+        series = sample_column_values(sample_df, column)
         import pyarrow as pa
         chunked = pa.chunked_array([pa.array(series)])
         inferred = self._dtype_detector._infer_column(chunked_array=chunked)

@@ -13,7 +13,7 @@ def groupby_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -68,15 +68,15 @@ def test_agg_multi_stat_returns_envelope_with_values(groupby_context):
 
     assert response["is_error"] is False
     assert response["error_message"] is None
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
     assert response["new_columns"] == ["sales_sum", "sales_mean"]
     assert response["new_table"] is None
     assert response["cache_kind"] == "actual"
     assert dict(
-        zip(response["result"]["region"], response["result"]["sales_sum"])
+        zip(response["result"].to_pandas()["region"], response["result"].to_pandas()["sales_sum"])
     ) == {"a": 30, "b": 70}
     assert dict(
-        zip(response["result"]["region"], response["result"]["sales_mean"])
+        zip(response["result"].to_pandas()["region"], response["result"].to_pandas()["sales_mean"])
     ) == {"a": 15.0, "b": 35.0}
 
 
@@ -89,7 +89,7 @@ def test_aagg_with_string_group_col(groupby_context):
 
     assert response["is_error"] is False
     assert response["new_columns"] == ["sales_max"]
-    assert list(response["result"]["sales_max"]) == [20, 40]
+    assert list(response["result"].to_pandas()["sales_max"]) == [20, 40]
 
 
 @pytest.mark.parametrize(
@@ -114,7 +114,7 @@ def test_builder_single_stats_exact_values(groupby_context, stat, expected):
     assert response["new_columns"] == [f"sales_{stat}"]
     assert response["new_table"] is None
     assert (
-        dict(zip(response["result"]["region"], response["result"][f"sales_{stat}"]))
+        dict(zip(response["result"].to_pandas()["region"], response["result"].to_pandas()[f"sales_{stat}"]))
         == expected
     )
 
@@ -136,7 +136,7 @@ def test_builder_float_stats_approx_values(groupby_context, stat, expected):
 
     assert response["is_error"] is False
     actual = dict(
-        zip(response["result"]["region"], response["result"][f"sales_{stat}"])
+        zip(response["result"].to_pandas()["region"], response["result"].to_pandas()[f"sales_{stat}"])
     )
     for group, value in expected.items():
         assert actual[group] == pytest.approx(value)
@@ -150,7 +150,7 @@ def test_builder_event_rate_shape(groupby_context):
     assert response["is_error"] is False
     assert response["new_columns"] == ["cnt", "event_rate"]
     assert response["new_table"] is None
-    assert dict(zip(response["result"]["region"], response["result"]["cnt"])) == {
+    assert dict(zip(response["result"].to_pandas()["region"], response["result"].to_pandas()["cnt"])) == {
         "a": 2,
         "b": 2,
     }
@@ -180,7 +180,7 @@ def test_map_feature_adds_columns_to_original(groupby_context):
     assert response["mapped_columns"] == ["sales_sum"]
     assert response["mapped_table"]
     assert dict(
-        zip(response["result"]["region"], response["result"]["sales_sum"])
+        zip(response["result"].to_pandas()["region"], response["result"].to_pandas()["sales_sum"])
     ) == {"a": 30, "b": 70}
 
     original = groupby_context.head(n=10)
@@ -287,12 +287,12 @@ def test_builder_sum_map_feature_caches_source_ref(groupby_context):
     first = wrapper.groupby("region").sum("sales", map_feature=True)
     assert first["cache_kind"] == "ref"
     assert first["new_table"] == f"{did}__base"
-    assert len(first["result"]) == len(groupby_context.head(n=10))
+    assert len(first["result"].to_pandas()) == len(groupby_context.head(n=10))
     assert "sales_sum" in groupby_context.head(n=10).columns
 
     second = wrapper.groupby("region").sum("sales", map_feature=True)
     assert second["result_metadata"]["from_cache"] is True
-    pd.testing.assert_frame_equal(first["result"], second["result"])
+    pd.testing.assert_frame_equal(first["result"].to_pandas(), second["result"].to_pandas())
 
     row = asyncio.run(mf._backend.fetch_row(
         f"SELECT cache_kind, ref_table, generated_cols "
@@ -341,7 +341,7 @@ def test_agg_caches_actual_without_intermediate_table(groupby_context):
 
     # A cache hit replays the aggregate payload.
     again = wrapper.groupby("region").agg({"sales": ["sum"]})
-    assert again["result"].to_dict("records") == response["result"].to_dict("records")
+    assert again["result"].to_pandas().to_dict("records") == response["result"].to_pandas().to_dict("records")
 
 
 def test_map_feature_caches_source_ref_without_intermediate_table(groupby_context):
@@ -354,7 +354,7 @@ def test_map_feature_caches_source_ref_without_intermediate_table(groupby_contex
     )
     assert response["cache_kind"] == "ref"
     assert response["new_table"] == f"{did}__base"
-    assert len(response["result"]) == len(groupby_context.head(n=10))
+    assert len(response["result"].to_pandas()) == len(groupby_context.head(n=10))
 
     row = asyncio.run(mf._backend.fetch_row(
         f"SELECT cache_kind, ref_table FROM {mf._backend.cache_registry_table} "
@@ -376,4 +376,4 @@ def test_map_feature_caches_source_ref_without_intermediate_table(groupby_contex
     again = wrapper.groupby("region").agg(
         {"sales": ["sum"]}, map_feature=True
     )
-    pd.testing.assert_frame_equal(response["result"], again["result"])
+    pd.testing.assert_frame_equal(response["result"].to_pandas(), again["result"].to_pandas())

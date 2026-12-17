@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
-import pandas as pd
 
+from memframe.core.table import TableData
 from memframe.db_manager.adapters.base import DatabaseAdapter
 from memframe.utils.helper import MAX_PLOT_ROWS, SQLIdentifierSanitizer
 from memframe.exceptions import OperationError
@@ -94,7 +94,7 @@ class BarPlotCore:
         table: str,
         schema: str,
         columns: list[str] | None = None,
-    ) -> pd.DataFrame:
+    ) -> TableData:
         qualified = self._qualified_table(table, schema)
         column_types = await self.db.get_column_types(table, schema)
         available_columns = list(column_types.keys())
@@ -122,8 +122,8 @@ class BarPlotCore:
         )
         records = [dict(row) for row in rows]
         if not records and selected:
-            return pd.DataFrame(columns=selected)
-        return pd.DataFrame.from_records(records)
+            return TableData.empty_table(selected)
+        return TableData.from_records(records)
 
     async def bar(
         self,
@@ -204,7 +204,7 @@ class BarPlotCore:
         df = await self._fetch_dataframe(table=table, schema=schema, columns=requested_columns)
 
         return px.bar(
-            df,
+            df.to_pydict(),
             x=x,
             y=y,
             color=color,

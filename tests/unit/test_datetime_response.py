@@ -14,7 +14,7 @@ def datetime_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -42,7 +42,7 @@ def resample_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -71,7 +71,7 @@ def asfreq_context():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe.upload_df(
@@ -94,7 +94,7 @@ def test_datetime_wrapper_extract_returns_dataframe(datetime_context):
     response = DateTimeWrapper(datetime_context).year("ts")
     assert response["is_error"] is False
     assert response["error_message"] is None
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
     assert response["involved_cols"] == ["ts"]
     assert response["generated_cols"] == ["dt_ts_year"]
     assert response["new_table"]
@@ -103,57 +103,57 @@ def test_datetime_wrapper_extract_returns_dataframe(datetime_context):
 def test_datetime_wrapper_floor_returns_dataframe(datetime_context):
     response = DateTimeWrapper(datetime_context).floor("ts", "day")
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
     assert response["generated_cols"] == ["dt_ts_floor_day"]
 
 
 def test_datetime_wrapper_ceill_returns_dataframe(datetime_context):
     response = DateTimeWrapper(datetime_context).ceil("ts", "month")
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
     assert response["generated_cols"] == ["dt_ts_ceil_month"]
 
 
 def test_datetime_wrapper_round_returns_dataframe(datetime_context):
     response = DateTimeWrapper(datetime_context).round("ts", "hour")
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_datetime_wrapper_is_month_start_returns_dataframe(datetime_context):
     response = DateTimeWrapper(datetime_context).is_month_start("ts")
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_datetime_wrapper_timestamp_returns_dataframe(datetime_context):
     response = DateTimeWrapper(datetime_context).timestamp("ts")
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_datetime_wrapper_strftime_returns_dataframe(datetime_context):
     response = DateTimeWrapper(datetime_context).strftime("ts", "%Y-%m-%d")
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_datetime_wrapper_strptime_returns_dataframe(datetime_context):
     response = DateTimeWrapper(datetime_context).strptime("s", "%Y-%m-%d")
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_datetime_wrapper_add_returns_dataframe(datetime_context):
     response = DateTimeWrapper(datetime_context).add("ts", "1 day")
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_datetime_wrapper_normalize_returns_dataframe(datetime_context):
     response = DateTimeWrapper(datetime_context).normalize("ts")
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_datetime_dt_accessor_via_context(datetime_context):
@@ -189,14 +189,14 @@ def test_datetime_day_name_returns_weekday_names(datetime_context):
     response = DateTimeWrapper(datetime_context).day_name("ts")
     assert response["is_error"] is False
     assert response["generated_cols"] == ["dt_ts_day_name"]
-    assert response["result"]["dt_ts_day_name"].tolist() == ["Saturday", "Wednesday", "Sunday"]
+    assert response["result"].to_pandas()["dt_ts_day_name"].tolist() == ["Saturday", "Wednesday", "Sunday"]
 
 
 def test_datetime_month_name_returns_month_names(datetime_context):
     response = DateTimeWrapper(datetime_context).month_name("ts")
     assert response["is_error"] is False
     assert response["generated_cols"] == ["dt_ts_month_name"]
-    assert response["result"]["dt_ts_month_name"].tolist() == ["January", "February", "December"]
+    assert response["result"].to_pandas()["dt_ts_month_name"].tolist() == ["January", "February", "December"]
 
 
 # ------------------------------------------------------------------
@@ -206,14 +206,14 @@ def test_datetime_diff_days(datetime_context):
     response = DateTimeWrapper(datetime_context).diff("ts", "ts2")
     assert response["is_error"] is False
     assert response["generated_cols"] == ["dt_ts_ts2_diff_day"]
-    assert response["result"]["dt_ts_ts2_diff_day"].tolist() == [5.0, 5.0, 5.0]
+    assert response["result"].to_pandas()["dt_ts_ts2_diff_day"].tolist() == [5.0, 5.0, 5.0]
 
 
 def test_datetime_diff_hours(datetime_context):
     response = DateTimeWrapper(datetime_context).diff("ts", "ts2", unit="hour")
     assert response["is_error"] is False
     assert response["generated_cols"] == ["dt_ts_ts2_diff_hour"]
-    assert response["result"]["dt_ts_ts2_diff_hour"].tolist() == [120.0, 120.0, 120.0]
+    assert response["result"].to_pandas()["dt_ts_ts2_diff_hour"].tolist() == [120.0, 120.0, 120.0]
 
 
 def test_datetime_diff_assignment_uses_target_name(datetime_context):
@@ -244,11 +244,11 @@ def test_datetime_diff_bad_unit(datetime_context):
 def test_datetime_to_datetime_format(datetime_context):
     response = DateTimeWrapper(datetime_context).to_datetime("s", format="%Y-%m-%d")
     assert response["is_error"] is False
-    assert isinstance(response["result"], pd.DataFrame)
+    assert isinstance(response["result"].to_pandas(), pd.DataFrame)
 
 
 def test_datetime_to_datetime_coerce_nulls_invalid():
-    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         ctx = memframe.upload_df(
@@ -258,7 +258,7 @@ def test_datetime_to_datetime_coerce_nulls_invalid():
         )
         response = DateTimeWrapper(ctx).to_datetime("s", errors="coerce")
         assert response["is_error"] is False
-        values = response["result"]["dt_s_todatetime"].tolist()
+        values = response["result"].to_pandas()["dt_s_todatetime"].tolist()
         assert values[0] == pd.Timestamp("2023-01-15")
         assert pd.isna(values[1])
         assert values[2] == pd.Timestamp("2024-05-01")
@@ -267,7 +267,7 @@ def test_datetime_to_datetime_coerce_nulls_invalid():
 
 
 def test_datetime_to_datetime_raise_on_invalid():
-    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         ctx = memframe.upload_df(
@@ -288,7 +288,7 @@ def test_datetime_to_datetime_bad_errors(datetime_context):
 
 
 def test_datetime_to_datetime_epoch_unit(datetime_context):
-    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         ctx = memframe.upload_df(
@@ -310,17 +310,17 @@ def test_datetime_between_filters_rows(datetime_context):
     # the end bound must clear the Dec 31 23:59:59 row to include it.
     response = DateTimeWrapper(datetime_context).between("ts", "2023-01-01", "2024-01-01")
     assert response["is_error"] is False
-    assert len(response["result"]) == 2
+    assert len(response["result"].to_pandas()) == 2
     assert response["new_table"]
 
 
 def test_datetime_before_after_filters_rows(datetime_context):
     before = DateTimeWrapper(datetime_context).before("ts", "2023-01-01")
     assert before["is_error"] is False
-    assert len(before["result"]) == 1
+    assert len(before["result"].to_pandas()) == 1
     after = DateTimeWrapper(datetime_context).after("ts", "2023-06-01")
     assert after["is_error"] is False
-    assert len(after["result"]) == 1
+    assert len(after["result"].to_pandas()) == 1
 
 
 def test_datetime_between_bad_bound(datetime_context):
@@ -332,10 +332,10 @@ def test_datetime_between_bad_bound(datetime_context):
 def test_datetime_select_year_and_month(datetime_context):
     years = DateTimeWrapper(datetime_context).select_year("ts", [2023])
     assert years["is_error"] is False
-    assert len(years["result"]) == 2
+    assert len(years["result"].to_pandas()) == 2
     months = DateTimeWrapper(datetime_context).select_month("ts", [1, 12])
     assert months["is_error"] is False
-    assert len(months["result"]) == 2
+    assert len(months["result"].to_pandas()) == 2
 
 
 def test_datetime_select_month_rejects_out_of_range(datetime_context):
@@ -350,19 +350,19 @@ def test_datetime_select_month_rejects_out_of_range(datetime_context):
 def test_datetime_resample_count(resample_context):
     response = DateTimeWrapper(resample_context).resample("ts", "D")
     assert response["is_error"] is False
-    assert response["result"]["value"].tolist() == [2, 1, 1]
+    assert response["result"].to_pandas()["value"].tolist() == [2, 1, 1]
 
 
 def test_datetime_resample_sum(resample_context):
     response = DateTimeWrapper(resample_context).resample("ts", "D", agg="sum", value_columns="sales")
     assert response["is_error"] is False
-    assert response["result"]["value"].tolist() == [30.0, 30.0, 40.0]
+    assert response["result"].to_pandas()["value"].tolist() == [30.0, 30.0, 40.0]
 
 
 def test_datetime_resample_multi_agg(resample_context):
     response = DateTimeWrapper(resample_context).resample("ts", "ME", agg=["sum", "mean"], value_columns="sales")
     assert response["is_error"] is False
-    assert set(response["result"].columns) >= {"ts", "sales_sum", "sales_mean"}
+    assert set(response["result"].to_pandas().columns) >= {"ts", "sales_sum", "sales_mean"}
 
 
 def test_datetime_resample_dict_with_group_by(resample_context):
@@ -370,8 +370,8 @@ def test_datetime_resample_dict_with_group_by(resample_context):
         "ts", "ME", agg={"sales": "sum"}, group_by=["region"]
     )
     assert response["is_error"] is False
-    assert set(response["result"].columns) >= {"ts", "region", "sales_sum"}
-    assert len(response["result"]) == 3
+    assert set(response["result"].to_pandas().columns) >= {"ts", "region", "sales_sum"}
+    assert len(response["result"].to_pandas()) == 3
 
 
 def test_datetime_resample_bad_freq(resample_context):
@@ -389,11 +389,11 @@ def test_datetime_resample_bad_agg(resample_context):
 def test_datetime_asfreq_plain_and_ffill(asfreq_context):
     plain = DateTimeWrapper(asfreq_context).asfreq("ts", "D")
     assert plain["is_error"] is False
-    assert len(plain["result"]) == 6
-    assert plain["result"]["sales"].isna().sum() == 3
+    assert len(plain["result"].to_pandas()) == 6
+    assert plain["result"].to_pandas()["sales"].isna().sum() == 3
     filled = DateTimeWrapper(asfreq_context).asfreq("ts", "D", method="ffill")
     assert filled["is_error"] is False
-    assert filled["result"]["sales"].tolist() == [10.0, 10.0, 30.0, 30.0, 30.0, 60.0]
+    assert filled["result"].to_pandas()["sales"].tolist() == [10.0, 10.0, 30.0, 30.0, 30.0, 60.0]
 
 
 def test_datetime_asfreq_bad_method(asfreq_context):
@@ -415,12 +415,12 @@ def test_datetime_add_offset_calendar(datetime_context):
     response = DateTimeWrapper(datetime_context).add_offset("ts", months=1)
     assert response["is_error"] is False
     assert response["generated_cols"] == ["dt_ts_offset"]
-    got = pd.to_datetime(response["result"]["dt_ts_offset"]).dt.date.tolist()
+    got = pd.to_datetime(response["result"].to_pandas()["dt_ts_offset"]).dt.date.tolist()
     assert [str(d) for d in got] == ["2022-02-15", "2023-03-15", "2024-01-31"]
 
 
 def test_datetime_add_offset_business_day_weekend_start():
-    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"})
+    memframe = MemFrame(connection_type="local", connection_params={"db_path": ":memory:"}, renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         ctx = memframe.upload_df(
@@ -429,7 +429,7 @@ def test_datetime_add_offset_business_day_weekend_start():
         )
         response = DateTimeWrapper(ctx).add_offset("ts", days=1, business_day=True)
         assert response["is_error"] is False
-        got = pd.to_datetime(response["result"]["dt_ts_offset"]).dt.date.tolist()
+        got = pd.to_datetime(response["result"].to_pandas()["dt_ts_offset"]).dt.date.tolist()
         # Sat -> Mon, Fri -> Mon, Mon -> Tue (pandas BDay semantics)
         assert [str(d) for d in got] == ["2023-01-09", "2023-01-09", "2023-01-10"]
     finally:

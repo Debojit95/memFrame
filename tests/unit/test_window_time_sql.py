@@ -15,7 +15,7 @@ def ctx():
     memframe = MemFrame(
         connection_type="local",
         connection_params={"db_path": ":memory:"},
-    )
+    renderer="pandas")
     asyncio.run(memframe.aconnect())
     try:
         yield memframe
@@ -54,7 +54,7 @@ def test_time_window_matches_pandas(ctx, window, pandas_window, func):
     )
     assert response["is_error"] is False, response.get("failed_funcs")
 
-    got = response["result"].sort_values("t")
+    got = response["result"].to_pandas().sort_values("t")
     column = [c for c in got.columns if c.startswith("x_rolling")][0]
     expected = getattr(
         frame.rolling(pandas_window, on="t")["x"], func
@@ -72,7 +72,7 @@ def test_time_window_min_periods(ctx):
         column="x", window="3D", func="count", order_by="t", min_periods=2
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("t")
+    got = response["result"].to_pandas().sort_values("t")
     column = [c for c in got.columns if c.startswith("x_rolling")][0]
     expected = (
         frame.rolling("3D", on="t", min_periods=2)["x"].count().to_numpy()
@@ -96,7 +96,7 @@ def test_grouped_time_window_matches_pandas(ctx):
             )
         )
         assert response["is_error"] is False, response.get("failed_funcs")
-        got = response["result"].sort_values(["g", "t"])
+        got = response["result"].to_pandas().sort_values(["g", "t"])
         ordered = frame.sort_values(["g", "t"], kind="mergesort")
 
         expected = pd.concat(
@@ -138,7 +138,7 @@ def test_time_window_specials_match_pandas(ctx, func):
         column="x", window="3D", func=func, order_by="t", min_periods=1
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("t")
+    got = response["result"].to_pandas().sort_values("t")
     column = [c for c in got.columns if c.startswith("x_rolling")][0]
 
     roll = frame.set_index("t", drop=False).rolling("3D", min_periods=1)["x"]
@@ -189,7 +189,7 @@ def test_time_window_datetime_stats(ctx):
             column="d", window="3D", func=func, order_by="t", min_periods=1
         )
         assert response["is_error"] is False, response.get("failed_funcs")
-        got = response["result"].sort_values("t")
+        got = response["result"].to_pandas().sort_values("t")
         column = [c for c in got.columns if c.startswith("d_rolling")][0]
         got_ns = (
             pd.to_datetime(got[column]).astype("int64").to_numpy()
@@ -224,7 +224,7 @@ def test_time_window_closed_matches_pandas(ctx, closed):
             closed=closed, min_periods=1,
         )
         assert response["is_error"] is False, response.get("failed_funcs")
-        got = response["result"].sort_values("t")
+        got = response["result"].to_pandas().sort_values("t")
         column = [c for c in got.columns if c.startswith("x_rolling")][0]
         roll = frame.set_index("t", drop=False).rolling(
             "2D", closed=closed, min_periods=1
@@ -250,7 +250,7 @@ def test_grouped_time_window_specials(ctx):
             )
         )
         assert response["is_error"] is False, response.get("failed_funcs")
-        got = response["result"].sort_values(["g", "t"])
+        got = response["result"].to_pandas().sort_values(["g", "t"])
 
         expected = pd.concat(
             [
@@ -295,7 +295,7 @@ def test_centered_time_window_matches_pandas(ctx, window, closed, func):
         column="x", window=window, func=func, order_by="t", **kwargs
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("t")
+    got = response["result"].to_pandas().sort_values("t")
     column = [c for c in got.columns if c.startswith("x_rolling")][0]
     expected = getattr(
         frame.rolling(window, on="t", **kwargs)["x"], func
@@ -318,7 +318,7 @@ def test_centered_time_window_specials(ctx, func):
         center=True, min_periods=1,
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("t")
+    got = response["result"].to_pandas().sort_values("t")
     column = [c for c in got.columns if c.startswith("x_rolling")][0]
     roll = frame.set_index("t", drop=False).rolling(
         "2D", center=True, min_periods=1
@@ -349,7 +349,7 @@ def test_time_window_first_last(ctx, center, func):
         center=center, min_periods=1,
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("t")
+    got = response["result"].to_pandas().sort_values("t")
     column = [c for c in got.columns if c.startswith("x_rolling")][0]
 
     ts_v = ts.to_numpy()
@@ -392,7 +392,7 @@ def test_time_window_first_last_preserve_types(ctx):
             column="d", window="2D", func=func, order_by="t", min_periods=1
         )
         assert response["is_error"] is False, response.get("failed_funcs")
-        got = response["result"].sort_values("t")
+        got = response["result"].to_pandas().sort_values("t")
         column = [c for c in got.columns if c.startswith("d_rolling")][0]
         assert str(got[column].dtype).startswith("datetime64")
         assert got[column].tolist()[2] == (ts[1] if func == "first" else ts[2])
@@ -401,7 +401,7 @@ def test_time_window_first_last_preserve_types(ctx):
             column="s", window="2D", func=func, order_by="t", min_periods=1
         )
         assert response["is_error"] is False, response.get("failed_funcs")
-        got = response["result"].sort_values("t")
+        got = response["result"].to_pandas().sort_values("t")
         column = [c for c in got.columns if c.startswith("s_rolling")][0]
         assert got[column].tolist()[2] == ("b" if func == "first" else "c")
 
@@ -429,7 +429,7 @@ def test_grouped_centered_and_first_last(ctx):
         )
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values(["g", "t"])
+    got = response["result"].to_pandas().sort_values(["g", "t"])
     expected = pd.concat(
         [
             grp.rolling("2D", on="t", center=True, min_periods=1)["x"].sum()
@@ -448,7 +448,7 @@ def test_grouped_centered_and_first_last(ctx):
         )
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values(["g", "t"])
+    got = response["result"].to_pandas().sort_values(["g", "t"])
     expected_last = (
         ordered.groupby("g", sort=False)["x"].last().to_numpy()
     )
@@ -468,7 +468,7 @@ def test_centered_time_window_min_periods(ctx):
         center=True, min_periods=3,
     )
     assert response["is_error"] is False, response.get("failed_funcs")
-    got = response["result"].sort_values("t")
+    got = response["result"].to_pandas().sort_values("t")
     np.testing.assert_allclose(
         got["x_rolling_sum_w172800s"].to_numpy(dtype=float),
         frame.rolling("2D", on="t", center=True, min_periods=3)["x"].sum(),

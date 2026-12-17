@@ -3,8 +3,8 @@ from __future__ import annotations
 import traceback
 from typing import Any, Dict, List, Optional, Union
 
-import pandas as pd
 
+from memframe.core.table import TableData
 from memframe.core.analytix._response import fail, ok
 from memframe.core.analytix.cumulative.base import CumulativeOps
 from memframe.utils.helper import SQLIdentifierSanitizer
@@ -94,7 +94,7 @@ class ClickHouseCumulativeOps(CumulativeOps):
 
             # ── 5. Sample & response ──
             cols_to_fetch = [column] + display_orders + [tgt_safe]
-            sample: pd.DataFrame = await self._fetch_sample(
+            sample: TableData = await self._fetch_sample(
                 working_table, schema, cols_to_fetch
             )
 

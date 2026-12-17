@@ -8,16 +8,15 @@ import io
 import json
 import logging
 import math
-import tempfile
 import time
 from contextlib import asynccontextmanager
 from functools import wraps
 from typing import Any, Callable, Dict, List, Optional
 
 import numpy as np
-import pandas as pd
 
 from memframe.core.indexing import MF_IDX, strip_hidden
+from memframe.core.table import TableData
 from memframe.core.ingestion.datatype_detector import Backend
 from memframe.core.analytix.sql import SQL_CACHE_SCOPE
 from memframe.core.analytix._cache_flags import deep_cache_scope
@@ -28,7 +27,6 @@ logger = logging.getLogger("memFrame.cache")
 # Deep-cache actual payloads must fit into one registry parameter (base64 for
 # ClickHouse); beyond this we skip caching instead of buffering huge results.
 MAX_ACTUAL_PAYLOAD_BYTES = 64 * 1024 * 1024
-_ACTUAL_SPOOL_BYTES = 8 * 1024 * 1024
 
 
 class _ActualPayloadTooLarge(Exception):
@@ -58,9 +56,26 @@ class CacheManager:
     # ── cache key (signature) ──────────────────────────────────────
     @staticmethod
     def _content_hash(o: Any) -> Optional[str]:
-        """Full content hash so same-shape frames never collide in signatures."""
+        """Full content hash so same-shape frames never collide in signatures.
+
+        Works on table-like objects (pandas DataFrame/Series, NumPy arrays)
+        without importing pandas, keeping the cache module renderer-neutral.
+        """
         try:
-            raw = pd.util.hash_pandas_object(o, index=True).to_numpy().tobytes()
+            meta: list[Any] = [type(o).__module__, type(o).__name__]
+            if hasattr(o, "columns"):
+                meta.append([str(c) for c in o.columns])
+            if hasattr(o, "index"):
+                meta.append([str(i) for i in o.index])
+            if hasattr(o, "name"):
+                meta.append(str(o.name))
+            if hasattr(o, "tolist"):
+                values = o.tolist()
+            elif hasattr(o, "to_numpy"):
+                values = o.to_numpy().tolist()
+            else:
+                values = o
+            raw = json.dumps([meta, values], default=str, sort_keys=True).encode("utf-8")
             return hashlib.sha256(raw).hexdigest()
         except Exception:
             return None  # ponytail: exotic dtypes fall back to shape-only
@@ -87,16 +102,23 @@ class CacheManager:
             return o.item()
         if isinstance(o, np.ndarray):
             return o.tolist()
-        if isinstance(o, pd.DataFrame):
+        if isinstance(o, TableData):
             return {
-                "__dataframe__": list(o.shape),
+                "__table__": list(o.shape),
                 "columns": list(o.columns),
+                "hash": hashlib.sha256(o.to_bytes()).hexdigest(),
+            }
+        module = getattr(type(o), "__module__", "")
+        if module.startswith("pandas") and type(o).__name__ == "DataFrame":
+            return {
+                "__dataframe__": list(getattr(o, "shape", ())),
+                "columns": [str(c) for c in getattr(o, "columns", [])],
                 "hash": CacheManager._content_hash(o),
             }
-        if isinstance(o, pd.Series):
+        if module.startswith("pandas") and type(o).__name__ == "Series":
             return {
-                "__series__": list(o.shape),
-                "name": str(o.name),
+                "__series__": list(getattr(o, "shape", ())),
+                "name": str(getattr(o, "name", None)),
                 "hash": CacheManager._content_hash(o),
             }
         # ponytail: structural key for arg objects (e.g. filter Predicates
@@ -130,16 +152,14 @@ class CacheManager:
             return cls._encode_value(value.item())
         if isinstance(value, np.ndarray):
             return {"__type__": "list", "items": [cls._encode_value(v) for v in value.tolist()]}
-        if isinstance(value, pd.Timestamp):
-            return {"__type__": "datetime", "value": value.isoformat()}
-        if isinstance(value, pd.Timedelta):
-            return {"__type__": "timedelta", "value": value.total_seconds()}
         if isinstance(value, _dt.datetime):
             return {"__type__": "datetime", "value": value.isoformat()}
         if isinstance(value, _dt.date):
             return {"__type__": "date", "value": value.isoformat()}
         if isinstance(value, _dt.time):
             return {"__type__": "time", "value": value.isoformat()}
+        if isinstance(value, _dt.timedelta):
+            return {"__type__": "timedelta", "value": value.total_seconds()}
         if isinstance(value, decimal.Decimal):
             return {"__type__": "decimal", "value": str(value)}
         if isinstance(value, (bytes, bytearray, memoryview)):
@@ -159,12 +179,6 @@ class CacheManager:
             return {
                 "__type__": "list",
                 "items": [cls._encode_value(v) for v in value],
-            }
-        if isinstance(value, pd.Series):
-            return {
-                "__type__": "series",
-                "name": str(value.name) if value.name is not None else None,
-                "items": [cls._encode_value(v) for v in value.tolist()],
             }
         try:
             return {"__type__": "repr", "value": repr(value)}
@@ -197,23 +211,17 @@ class CacheManager:
             }
         if kind == "list":
             return [cls._decode_value(v) for v in node.get("items", [])]
-        if kind == "series":
-            return pd.Series(
-                [cls._decode_value(v) for v in node.get("items", [])],
-                name=node.get("name"),
-            )
         return node.get("value")
 
     @classmethod
     def _encode_actual(cls, value: Any) -> tuple[str, bytes]:
-        if isinstance(value, pd.DataFrame):
-            with tempfile.SpooledTemporaryFile(
-                max_size=_ACTUAL_SPOOL_BYTES, mode="w+b"
-            ) as buf:
-                value.to_parquet(buf, index=True)
-                buf.seek(0)
-                data = buf.read()
-            fmt = "parquet"
+        if not isinstance(value, TableData) and hasattr(value, "columns") and hasattr(value, "to_numpy"):
+            # Transitional user-supplied pandas-like result: normalize once to
+            # the canonical Arrow payload; cache in inline paths never hits this.
+            value = TableData.from_pandas(value)
+        if isinstance(value, TableData):
+            data = value.to_bytes()
+            fmt = "arrow"
         else:
             data = json.dumps(cls._encode_value(value)).encode("utf-8")
             fmt = "json"
@@ -225,8 +233,12 @@ class CacheManager:
 
     @classmethod
     def _decode_actual(cls, fmt: str, data: bytes) -> Any:
+        if fmt == "arrow":
+            return TableData.from_bytes(data)
         if fmt == "parquet":
-            return pd.read_parquet(io.BytesIO(data))
+            import pyarrow.parquet as pq
+
+            return TableData.from_arrow(pq.read_table(io.BytesIO(data)))
         return cls._decode_value(json.loads(data.decode("utf-8")))
 
     @staticmethod
@@ -329,9 +341,15 @@ class CacheManager:
         if df is None or not hasattr(df, "columns") or not len(df):
             return
         try:
-            result["result_dtypes"] = {
-                str(c): str(df[c].dtype) for c in df.columns
-            }
+            if isinstance(df, TableData):
+                result["result_dtypes"] = {
+                    str(field.name): str(field.type)
+                    for field in df.schema
+                }
+            elif hasattr(df, "dtypes"):
+                result["result_dtypes"] = {
+                    str(c): str(dtype) for c, dtype in df.dtypes.items()
+                }
         except Exception:
             pass
 
@@ -424,7 +442,7 @@ class CacheManager:
         self, backend, schema: str, table: str, columns: List[str],
         order_schema: Optional[str] = None, order_table: Optional[str] = None,
         order_limit: Optional[int] = None, order_kind: Optional[str] = None,
-    ) -> Optional[pd.DataFrame]:
+    ) -> Optional[TableData]:
         if not columns:
             return None
         preview = getattr(backend, "preview_rows", None)
@@ -440,9 +458,9 @@ class CacheManager:
                 order_kind=order_kind,
                 preview_limit=preview,
             )
-            df = await backend.fetch_df(sql)
+            df = await backend.fetch_table(sql)
             if df.empty and not len(df.columns):
-                return pd.DataFrame(columns=columns)
+                return TableData.empty_table(columns)
             return df
         except Exception as exc:
             qualified = self._qualify(schema, table, backend)
@@ -487,7 +505,7 @@ class CacheManager:
                 offset=offset,
             )
             try:
-                df = await backend.fetch_df(sql)
+                df = await backend.fetch_table(sql)
             except Exception as exc:
                 raise OperationError(f"Cache stream reload failed: {exc}") from exc
             if df.empty:
@@ -517,7 +535,7 @@ class CacheManager:
                 f"LIMIT {step} OFFSET {offset}"
             )
             try:
-                df = await backend.fetch_df(sql)
+                df = await backend.fetch_table(sql)
             except Exception as exc:
                 raise OperationError(f"Cache stream reload failed: {exc}") from exc
             if df.empty:
@@ -528,12 +546,16 @@ class CacheManager:
     async def _iter_frame_chunks(self, frame: Any, chunk_size: int):
         if frame is None:
             return
-        if not isinstance(frame, pd.DataFrame):
-            yield frame
-            return
         step = int(chunk_size)
-        for start in range(0, len(frame), step):
-            yield frame.iloc[start:start + step].copy()
+        if isinstance(frame, TableData):
+            for start in range(0, len(frame), step):
+                yield frame.slice(start, start + step)
+            return
+        if frame is not None and hasattr(frame, "iloc"):
+            for start in range(0, len(frame), step):
+                yield frame.iloc[start:start + step].copy()
+            return
+        yield frame
 
     @staticmethod
     def _op_lock_for(backend, data_id: str):
@@ -673,7 +695,7 @@ class CacheManager:
         backend,
         qualified: str,
         columns: Optional[List[str]] = None,
-    ) -> Optional[pd.DataFrame]:
+    ) -> Optional[TableData]:
         start = time.perf_counter()
         try:
             preview = getattr(backend, "preview_rows", None)
@@ -685,7 +707,7 @@ class CacheManager:
             sql = f"SELECT {col_clause} FROM {qualified}"
             if preview:
                 sql += f" LIMIT {int(preview)}"
-            df = await backend.fetch_df(sql)
+            df = await backend.fetch_table(sql)
             if df.empty:
                 return None
             logger.debug(
@@ -721,7 +743,9 @@ class CacheManager:
 
         if not streaming and kind == "actual" and stored.get("preview_aware"):
             preview = getattr(payload.get("_backend"), "preview_rows", None)
-            if preview and isinstance(cached, pd.DataFrame):
+            if preview and isinstance(cached, TableData):
+                cached = cached.head(int(preview))
+            elif preview and hasattr(cached, "head"):
                 cached = cached.head(int(preview)).copy()
 
         generated = stored.get("new_columns")
@@ -731,18 +755,13 @@ class CacheManager:
         if registry_generated:
             generated = list(registry_generated)
 
-        dtypes = stored.get("result_dtypes")
-        if not streaming and isinstance(dtypes, dict) and isinstance(cached, pd.DataFrame):
-            for col, dtype in dtypes.items():
-                if col in cached.columns:
-                    try:
-                        cached[col] = cached[col].astype(dtype)
-                    except Exception:
-                        pass
 
         row_count = None
         column_count = None
-        if isinstance(cached, pd.DataFrame):
+        if isinstance(cached, TableData):
+            row_count = len(cached)
+            column_count = len(cached.columns)
+        elif hasattr(cached, "columns"):
             row_count = len(cached)
             column_count = len(cached.columns)
         else:
@@ -787,7 +806,7 @@ class CacheManager:
 
         qualified = self._qualify(schema, bare_name, payload.get("_backend"))
         if not generated:
-            generated = list(cached.columns) if isinstance(cached, pd.DataFrame) else []
+            generated = list(cached.columns) if hasattr(cached, "columns") else []
 
         response = {
             "is_error": False,

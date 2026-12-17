@@ -10,9 +10,9 @@ import traceback
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-import pandas as pd
 
 # ponytail: single-file ops, skip base/dialect/factory split until it hurts
+from memframe.core.table import TableData
 from memframe.db_manager.adapters.base import DatabaseAdapter
 from memframe.db_manager.adapters.duckdb import DuckDBAdapter
 from memframe.db_manager.adapters.postgresql import PostgresAdapter
@@ -73,7 +73,7 @@ class TransformOps:
             pass
         raise KeyError(column_name)
 
-    async def _fetch_sample(self, table: str, schema: str, columns: Any = "*") -> pd.DataFrame:
+    async def _fetch_sample(self, table: str, schema: str, columns: Any = "*") -> TableData:
         qualified = self._qualified_table(table, schema)
         if columns is None or (isinstance(columns, str) and columns.strip() == "*"):
             column_clause = "*"
@@ -92,7 +92,7 @@ class TransformOps:
 
         rows = await self._fetch(f"SELECT {column_clause} FROM {qualified} LIMIT 10")
         records = [dict(row) for row in rows]
-        return pd.DataFrame.from_records(records)
+        return TableData.from_records(records)
 
     async def _get_column_type(self, table: str, schema: str, column: str) -> str:
         types = await self.db.get_column_types(table, schema)
@@ -199,7 +199,7 @@ class TransformOps:
         message: str,
         involved_cols: List[str],
         generated_cols: List[str],
-        sample_df: Optional[pd.DataFrame] = None,
+        sample_df: Optional[TableData] = None,
         **extra,
     ) -> Dict[str, Any]:
         return {
@@ -208,7 +208,7 @@ class TransformOps:
             "error_message": None,
             "involved_cols": involved_cols,
             "generated_cols": generated_cols,
-            "result": sample_df if sample_df is not None else pd.DataFrame(),
+            "result": sample_df if sample_df is not None else TableData.empty_table([]),
             **extra,
         }
 
@@ -364,7 +364,7 @@ class TransformOps:
             rows = await self._fetch(
                 f"SELECT {', '.join(self.db.quote_identifier(c) for c in cols)} FROM {q_wide}"
             )
-            df = pd.DataFrame.from_records([dict(r) for r in rows])
+            df = TableData.from_records([dict(r) for r in rows])
 
             return self._success_response(
                 f"Applied map on {len(applied)} columns, skipped {len(skipped)}",

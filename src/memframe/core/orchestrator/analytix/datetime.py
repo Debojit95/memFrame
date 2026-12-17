@@ -1,6 +1,5 @@
+from datetime import date, datetime
 from typing import Any, Dict, List, Union
-
-import pandas as pd
 
 from memframe.core.analytix.datetime import DatetimeOps, make_datetime_ops
 from memframe.core.analytix._response import fail
@@ -9,11 +8,19 @@ from memframe.cache import record_call
 
 def _coerce_datetime_literal(value: Any, name: str) -> Union[str, Dict[str, Any]]:
     # ponytail: fail fast on unparseable bounds so no raw string reaches SQL.
-    try:
-        parsed = pd.to_datetime(value)
-    except (TypeError, ValueError, OverflowError):
+    if isinstance(value, bool) or value is None:
         return fail(f"{name} must be a datetime-like value, got {value!r}")
-    if pd.isna(parsed):
+    try:
+        if isinstance(value, datetime):
+            parsed = value
+        elif isinstance(value, date):
+            parsed = datetime(value.year, value.month, value.day)
+        else:
+            text = str(value).strip()
+            if text.endswith("Z"):
+                text = text[:-1] + "+00:00"
+            parsed = datetime.fromisoformat(text)
+    except (TypeError, ValueError, OverflowError):
         return fail(f"{name} must be a datetime-like value, got {value!r}")
     return parsed.strftime("%Y-%m-%d %H:%M:%S")
 

@@ -1,9 +1,9 @@
 from typing import Any, Dict, List, Optional
 import traceback
 from datetime import datetime, timezone
-import pandas as pd
 
-from memframe.core.analytix._fetch import fetch_df as _fetch_df_rows
+from memframe.core.table import TableData
+from memframe.core.analytix._fetch import fetch_table as _fetch_table
 from memframe.core.indexing import assert_user_column
 from memframe.db_manager.adapters.base import DatabaseAdapter
 from memframe.utils.helper import SQLIdentifierSanitizer
@@ -52,7 +52,7 @@ class DatetimeOps:
     async def _fetchval(self, sql: str, *args):
         return await self.db.fetchval(sql, *args)
 
-    async def _fetch_sample(self, table: str, schema: str, columns: Any = "*") -> pd.DataFrame:
+    async def _fetch_sample(self, table: str, schema: str, columns: Any = "*") -> TableData:
         qualified = self._qualified_table(table, schema)
 
         if columns is None or (isinstance(columns, str) and columns.strip() == "*"):
@@ -74,7 +74,7 @@ class DatetimeOps:
         limit = getattr(self.db, "preview_rows", None)
         if limit:
             sql += f" LIMIT {int(limit)}"
-        return await _fetch_df_rows(self.db, sql)
+        return await _fetch_table(self.db, sql)
 
     async def _get_column_type(self, table: str, schema: str, column: str) -> str:
         types = await self.db.get_column_types(table, schema)
@@ -147,7 +147,7 @@ class DatetimeOps:
 
 
     def _success_response(self, message: str, involved_cols: List[str], generated_cols: List[str],
-                          sample_df: pd.DataFrame, **extra) -> Dict[str, Any]:
+                          sample_df: TableData, **extra) -> Dict[str, Any]:
         return {
             "is_error": False,
             "message": message,
@@ -1359,9 +1359,9 @@ class DatetimeOps:
             """
             rows = await self._fetch(query)
             records = [dict(row) for row in rows]
-            df = pd.DataFrame.from_records(records)
+            df = TableData.from_records(records)
             if not df.empty:
-                df = df.rename(columns={"bucket": column})
+                df = df.rename_columns({"bucket": column})
             involved = [column] + groups
             generated = [out for out, _, _ in specs]
             return self._success_response(
