@@ -125,6 +125,18 @@ replay; other actual payloads (correlation matrices, reports) are replayed as
 stored. `fillna` and other generated-column operations always cache a ref to
 the full table; only the returned view is capped.
 
+### Chunked streaming cache hits
+
+Calls made with `chunk_size` return an **async iterator** of DataFrames (both
+from sync and async public API calls). Deep-cache hits keep that contract:
+the hit response carries `result=None`, `iterator`, and the requested
+`chunk_size`, and the iterator lazily pages the cached table/order result with
+`LIMIT/OFFSET` (or slices a cached `actual` DataFrame). Chunked results are
+streamed in full and are not truncated by `preview_rows`; non-chunked hits
+still return preview-capped DataFrames. The cache envelope no longer stores
+the cold-call generator object, and older entries with a serialized iterator
+are sanitized on replay.
+
 ## Validity
 
 Each row stores:

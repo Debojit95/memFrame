@@ -6,6 +6,13 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Cached `chunk_size` calls now return async iterators again, matching cold
+  calls. Streaming hits lazily page the cached ref/order table (or slice
+  cached actual payloads) and return the full result without `preview_rows`
+  truncation. `select_dtypes`, `rank`, and `groupby_rank` streaming responses
+  now carry complete cache metadata and standard response envelopes.
+
 ## [0.21.0] - 2026-12-16
 
 ### Added
