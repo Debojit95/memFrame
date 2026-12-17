@@ -2085,7 +2085,7 @@ wheels = [
 
 [[package]]
 name = "memframe"
-version = "0.21.0"
+version = "0.21.1"
 source = { editable = "." }
 dependencies = [
     { name = "asyncpg" },
@@ -2094,6 +2094,8 @@ dependencies = [
     { name = "httpx" },
     { name = "pandas" },
     { name = "plotly" },
+    { name = "polars", version = "2.0.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "polars", version = "2.2.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "pyarrow" },
     { name = "pydantic" },
 ]
@@ -2111,8 +2113,6 @@ dev = [
     { name = "matplotlib", version = "3.11.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "mkdocs-material" },
     { name = "mkdocstrings", extra = ["python"] },
-    { name = "polars", version = "2.0.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "polars", version = "2.2.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-xdist" },
@@ -2124,10 +2124,6 @@ logfire = [
     { name = "pydantic-ai" },
     { name = "pydantic-ai-harness", extra = ["codemode"] },
     { name = "pydantic-settings" },
-]
-polars = [
-    { name = "polars", version = "2.0.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "polars", version = "2.2.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
 
 [package.dev-dependencies]
@@ -2152,8 +2148,7 @@ requires-dist = [
     { name = "mkdocstrings", extras = ["python"], marker = "extra == 'dev'", specifier = ">=1.0.4" },
     { name = "pandas", specifier = ">=2.2,<3.0" },
     { name = "plotly", specifier = ">=6.9.0" },
-    { name = "polars", marker = "extra == 'dev'", specifier = ">=1.0" },
-    { name = "polars", marker = "extra == 'polars'", specifier = ">=1.0" },
+    { name = "polars", specifier = ">=1.0" },
     { name = "pyarrow", specifier = ">=24.0.0" },
     { name = "pydantic", specifier = ">=2.13.4" },
     { name = "pydantic-ai", marker = "extra == 'ai'", specifier = ">=2.22.0" },
@@ -2168,7 +2163,7 @@ requires-dist = [
     { name = "tox", marker = "extra == 'dev'", specifier = ">=4.0" },
     { name = "twine", marker = "extra == 'dev'", specifier = ">=6.0" },
 ]
-provides-extras = ["ai", "logfire", "polars", "dev"]
+provides-extras = ["ai", "logfire", "dev"]
 
 [package.metadata.requires-dev]
 dev = [
