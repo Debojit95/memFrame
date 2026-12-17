@@ -335,6 +335,91 @@ class CacheManager:
         except Exception:
             pass
 
+    def _ref_select_sql(
+        self,
+        backend,
+        schema: str,
+        table: str,
+        columns: List[str],
+        *,
+        order_schema: Optional[str] = None,
+        order_table: Optional[str] = None,
+        order_limit: Optional[int] = None,
+        order_kind: Optional[str] = None,
+        preview_limit: Optional[int] = None,
+        limit: Optional[int] = None,
+        offset: Optional[int] = None,
+    ) -> str:
+        qualified = self._qualify(schema, table, backend)
+        cols = ", ".join(self._quote_col(c, backend) for c in columns)
+        if order_table:
+            qualified_order = self._qualify(
+                order_schema or schema, order_table, backend
+            )
+            src_cols = ", ".join(
+                f"s.{self._quote_col(c, backend)}" for c in columns
+            )
+            order_limit_now = order_limit or None
+            if preview_limit:
+                order_limit_now = (
+                    min(int(preview_limit), int(order_limit_now))
+                    if order_limit_now else int(preview_limit)
+                )
+            order_source = qualified_order
+            position = self._quote_col("position", backend)
+            if order_limit_now is not None:
+                # Only join the rows needed for the preview. Joining the
+                # full permutation and sorting the full source defeats the
+                # narrow-order-table design.
+                order_source = (
+                    f"(SELECT {self._quote_col(MF_IDX, backend)}, {position} "
+                    f"FROM {qualified_order} ORDER BY {position} "
+                    f"LIMIT {int(order_limit_now)})"
+                )
+            sql = (
+                f"SELECT {src_cols} FROM {qualified} s "
+                f"JOIN {order_source} o "
+                f"ON s.{self._quote_col(MF_IDX, backend)} = "
+                f"o.{self._quote_col(MF_IDX, backend)} "
+                f"ORDER BY o.{position}"
+            )
+        elif order_kind == "mf_idx":
+            sql = (
+                f"SELECT {cols} FROM {qualified} "
+                f"ORDER BY {self._quote_col(MF_IDX, backend)}"
+            )
+        else:
+            sql = f"SELECT {cols} FROM {qualified}"
+        if preview_limit:
+            effective = int(preview_limit)
+            if limit is not None:
+                effective = min(effective, int(limit))
+            limit = effective
+        if limit is not None:
+            sql += f" LIMIT {int(limit)}"
+            if offset:
+                sql += f" OFFSET {int(offset)}"
+        return sql
+
+    async def _ref_source_exists(
+        self,
+        backend,
+        schema: str,
+        table: str,
+        order_schema: Optional[str],
+        order_table: Optional[str],
+    ) -> bool:
+        try:
+            if not await backend.table_exists(self._qualify(schema, table, backend)):
+                return False
+            if order_table and not await backend.table_exists(
+                self._qualify(order_schema or schema, order_table, backend)
+            ):
+                return False
+            return True
+        except Exception:
+            return False
+
     async def _load_ref_table(
         self, backend, schema: str, table: str, columns: List[str],
         order_schema: Optional[str] = None, order_table: Optional[str] = None,
@@ -342,62 +427,113 @@ class CacheManager:
     ) -> Optional[pd.DataFrame]:
         if not columns:
             return None
-        qualified = self._qualify(schema, table, backend)
-        cols = ", ".join(self._quote_col(c, backend) for c in columns)
         preview = getattr(backend, "preview_rows", None)
         try:
-            limit = None
-            if order_table:
-                qualified_order = self._qualify(
-                    order_schema or schema, order_table, backend
-                )
-                src_cols = ", ".join(
-                    f"s.{self._quote_col(c, backend)}" for c in columns
-                )
-                order_limit_now = order_limit or None
-                if preview:
-                    order_limit_now = (
-                        min(int(preview), int(order_limit_now))
-                        if order_limit_now else int(preview)
-                    )
-                order_source = qualified_order
-                if order_limit_now is not None:
-                    # Only join the rows needed for the preview. Joining the
-                    # full permutation and sorting the full source defeats the
-                    # narrow-order-table design.
-                    position = self._quote_col("position", backend)
-                    order_source = (
-                        f"(SELECT {self._quote_col(MF_IDX, backend)}, {position} "
-                        f"FROM {qualified_order} ORDER BY {position} "
-                        f"LIMIT {int(order_limit_now)})"
-                    )
-                position = self._quote_col("position", backend)
-                sql = (
-                    f"SELECT {src_cols} FROM {qualified} s "
-                    f"JOIN {order_source} o "
-                    f"ON s.{self._quote_col(MF_IDX, backend)} = "
-                    f"o.{self._quote_col(MF_IDX, backend)} "
-                    f"ORDER BY o.{position}"
-                )
-                limit = None
-            elif order_kind == "mf_idx":
-                sql = (
-                    f"SELECT {cols} FROM {qualified} "
-                    f"ORDER BY {self._quote_col(MF_IDX, backend)}"
-                )
-            else:
-                sql = f"SELECT {cols} FROM {qualified}"
-            if preview:
-                limit = min(int(preview), int(limit)) if limit else int(preview)
-            if limit is not None:
-                sql += f" LIMIT {int(limit)}"
+            sql = self._ref_select_sql(
+                backend,
+                schema,
+                table,
+                columns,
+                order_schema=order_schema,
+                order_table=order_table,
+                order_limit=order_limit,
+                order_kind=order_kind,
+                preview_limit=preview,
+            )
             df = await backend.fetch_df(sql)
             if df.empty and not len(df.columns):
                 return pd.DataFrame(columns=columns)
             return df
         except Exception as exc:
+            qualified = self._qualify(schema, table, backend)
             logger.warning("[cache] ref reload failed for %s: %s", qualified, exc)
             return None
+
+    async def _iter_ref_chunks(
+        self,
+        backend,
+        schema: str,
+        table: str,
+        columns: List[str],
+        *,
+        order_schema: Optional[str] = None,
+        order_table: Optional[str] = None,
+        order_limit: Optional[int] = None,
+        order_kind: Optional[str] = None,
+        chunk_size: int = 1000,
+    ):
+        if not columns:
+            return
+        step = int(chunk_size)
+        offset = 0
+        total = int(order_limit) if order_limit else None
+        while True:
+            page = step
+            if total is not None:
+                remaining = total - offset
+                if remaining <= 0:
+                    break
+                page = min(page, remaining)
+            sql = self._ref_select_sql(
+                backend,
+                schema,
+                table,
+                columns,
+                order_schema=order_schema,
+                order_table=order_table,
+                order_limit=order_limit,
+                order_kind=order_kind,
+                limit=page,
+                offset=offset,
+            )
+            try:
+                df = await backend.fetch_df(sql)
+            except Exception as exc:
+                raise OperationError(f"Cache stream reload failed: {exc}") from exc
+            if df.empty:
+                break
+            yield df
+            offset += page
+
+    async def _iter_table_chunks(
+        self,
+        backend,
+        schema: str,
+        table: str,
+        columns: Optional[List[str]],
+        chunk_size: int = 1000,
+    ):
+        qualified = self._qualify(schema, table, backend)
+        cols = (
+            ", ".join(self._quote_col(c, backend) for c in columns)
+            if columns
+            else "*"
+        )
+        step = int(chunk_size)
+        offset = 0
+        while True:
+            sql = (
+                f"SELECT {cols} FROM {qualified} "
+                f"LIMIT {step} OFFSET {offset}"
+            )
+            try:
+                df = await backend.fetch_df(sql)
+            except Exception as exc:
+                raise OperationError(f"Cache stream reload failed: {exc}") from exc
+            if df.empty:
+                break
+            yield df
+            offset += step
+
+    async def _iter_frame_chunks(self, frame: Any, chunk_size: int):
+        if frame is None:
+            return
+        if not isinstance(frame, pd.DataFrame):
+            yield frame
+            return
+        step = int(chunk_size)
+        for start in range(0, len(frame), step):
+            yield frame.iloc[start:start + step].copy()
 
     @staticmethod
     def _op_lock_for(backend, data_id: str):
@@ -568,7 +704,10 @@ class CacheManager:
         opidx: Optional[int] = None, assigned: bool = False,
         registry_generated: Optional[List[str]] = None,
         result_cols: Optional[List[str]] = None,
+        chunk_size: Optional[int] = None,
+        iterator: Any = None,
     ) -> Dict[str, Any]:
+        streaming = chunk_size is not None
         cached = strip_hidden(cached)
         stored: Dict[str, Any] = {}
         if envelope:
@@ -578,8 +717,9 @@ class CacheManager:
                     stored = parsed
             except Exception:
                 stored = {}
+        stored.pop("iterator", None)
 
-        if kind == "actual" and stored.get("preview_aware"):
+        if not streaming and kind == "actual" and stored.get("preview_aware"):
             preview = getattr(payload.get("_backend"), "preview_rows", None)
             if preview and isinstance(cached, pd.DataFrame):
                 cached = cached.head(int(preview)).copy()
@@ -592,7 +732,7 @@ class CacheManager:
             generated = list(registry_generated)
 
         dtypes = stored.get("result_dtypes")
-        if isinstance(dtypes, dict) and isinstance(cached, pd.DataFrame):
+        if not streaming and isinstance(dtypes, dict) and isinstance(cached, pd.DataFrame):
             for col, dtype in dtypes.items():
                 if col in cached.columns:
                     try:
@@ -620,8 +760,11 @@ class CacheManager:
                 ),
                 "error_message": None,
                 **stored,
-                "result": cached,
+                "result": None if streaming else cached,
             }
+            if streaming:
+                response["iterator"] = iterator
+                response["chunk_size"] = int(chunk_size)
             response.setdefault("involved_cols", [])
             response["generated_cols"] = list(generated)
             response["new_columns"] = list(generated)
@@ -638,6 +781,7 @@ class CacheManager:
                 "row_count": row_count,
                 "column_count": column_count,
                 "strict_args_kwargs_match": True,
+                **({"streaming": True, "chunk_size": int(chunk_size)} if streaming else {}),
             }
             return response
 
@@ -654,9 +798,12 @@ class CacheManager:
             ),
             "error_message": None,
             **stored,
-            "result": cached,
+            "result": None if streaming else cached,
             "new_table": bare_name,
         }
+        if streaming:
+            response["iterator"] = iterator
+            response["chunk_size"] = int(chunk_size)
         response.setdefault("involved_cols", [])
         response["new_columns"] = list(generated)
         response["generated_cols"] = list(generated)
@@ -674,6 +821,7 @@ class CacheManager:
             "row_count": row_count,
             "column_count": column_count,
             "strict_args_kwargs_match": True,
+            **({"streaming": True, "chunk_size": int(chunk_size)} if streaming else {}),
         }
         return response
 
@@ -768,16 +916,19 @@ class CacheManager:
                 state_key = manager._self_key(self)
                 args_sig = manager._signature(args)
                 kwargs_sig = manager._signature(kwargs)
+                requested_chunk_size = None
                 try:
                     bound = inspect.signature(func).bind(self, *args, **kwargs)
                     bound.apply_defaults()
                     arguments = dict(bound.arguments)
                     arguments.pop("self", None)
+                    requested_chunk_size = arguments.get("chunk_size")
                     if state_key is not None:
                         arguments["__self__"] = state_key
                     args_sig = manager._signature(arguments)
                     kwargs_sig = ""
                 except (TypeError, ValueError):
+                    requested_chunk_size = kwargs.get("chunk_size")
                     if state_key is not None:
                         kwargs_sig = manager._signature(
                             {"kwargs": kwargs, "__self__": state_key}
@@ -944,6 +1095,25 @@ class CacheManager:
                                         )
                                         cached = None
                                     if cached is not None:
+                                        if requested_chunk_size is not None:
+                                            iterator = manager._iter_frame_chunks(
+                                                cached, requested_chunk_size
+                                            )
+                                            logger.info(
+                                                "[cache] HIT %s data_id=%s → actual payload "
+                                                "(streaming, chunk_size=%s, %.3fs)",
+                                                method, data_id, requested_chunk_size,
+                                                time.perf_counter() - lookup_start,
+                                            )
+                                            return manager._make_hit_response(
+                                                payload, cached, envelope=stored_envelope,
+                                                kind="actual", opidx=opidx,
+                                                assigned=assigned,
+                                                registry_generated=generated,
+                                                result_cols=result_cols,
+                                                chunk_size=requested_chunk_size,
+                                                iterator=iterator,
+                                            )
                                         logger.info(
                                             "[cache] HIT %s data_id=%s → actual payload (%.3fs)",
                                             method, data_id, time.perf_counter() - lookup_start,
@@ -964,26 +1134,64 @@ class CacheManager:
                                 )
                                 target_schema = ref_schema or sch
                                 target_table = ref_table or bare
-                                cached = await manager._load_ref_table(
-                                    backend, target_schema, target_table, cols,
-                                    order_schema=order_schema,
-                                    order_table=order_table,
-                                    order_limit=order_limit,
-                                    order_kind=order_kind,
-                                )
-                                if cached is not None:
-                                    logger.info(
-                                        "[cache] HIT %s data_id=%s → %s.%s (%d rows, %.3fs)",
-                                        method, data_id, target_schema, target_table,
-                                        len(cached), time.perf_counter() - lookup_start,
+                                if requested_chunk_size is not None:
+                                    if not cols or not await manager._ref_source_exists(
+                                        backend,
+                                        target_schema,
+                                        target_table,
+                                        order_schema,
+                                        order_table,
+                                    ):
+                                        cached = None
+                                    else:
+                                        iterator = manager._iter_ref_chunks(
+                                            backend,
+                                            target_schema,
+                                            target_table,
+                                            cols,
+                                            order_schema=order_schema,
+                                            order_table=order_table,
+                                            order_limit=order_limit,
+                                            order_kind=order_kind,
+                                            chunk_size=requested_chunk_size,
+                                        )
+                                        logger.info(
+                                            "[cache] HIT %s data_id=%s → %s.%s "
+                                            "(streaming, chunk_size=%s, %.3fs)",
+                                            method, data_id, target_schema, target_table,
+                                            requested_chunk_size,
+                                            time.perf_counter() - lookup_start,
+                                        )
+                                        return manager._make_hit_response(
+                                            payload, None, target_table, target_schema,
+                                            stored_envelope, kind="ref", opidx=opidx,
+                                            assigned=assigned,
+                                            registry_generated=generated,
+                                            result_cols=result_cols,
+                                            chunk_size=requested_chunk_size,
+                                            iterator=iterator,
+                                        )
+                                else:
+                                    cached = await manager._load_ref_table(
+                                        backend, target_schema, target_table, cols,
+                                        order_schema=order_schema,
+                                        order_table=order_table,
+                                        order_limit=order_limit,
+                                        order_kind=order_kind,
                                     )
-                                    return manager._make_hit_response(
-                                        payload, cached, target_table, target_schema,
-                                        stored_envelope, kind="ref", opidx=opidx,
-                                        assigned=assigned,
-                                        registry_generated=generated,
-                                        result_cols=result_cols,
-                                    )
+                                    if cached is not None:
+                                        logger.info(
+                                            "[cache] HIT %s data_id=%s → %s.%s (%d rows, %.3fs)",
+                                            method, data_id, target_schema, target_table,
+                                            len(cached), time.perf_counter() - lookup_start,
+                                        )
+                                        return manager._make_hit_response(
+                                            payload, cached, target_table, target_schema,
+                                            stored_envelope, kind="ref", opidx=opidx,
+                                            assigned=assigned,
+                                            registry_generated=generated,
+                                            result_cols=result_cols,
+                                        )
                             else:
                                 bare, sch = row[0], row[1]
                                 sch = sch or backend.cache_schema
@@ -993,23 +1201,50 @@ class CacheManager:
                                         "generated_cols": generated,
                                     }
                                 )
-                                cached = await manager._load_generated_table(
-                                    backend,
-                                    manager._qualify(sch, bare, backend),
-                                    cols,
-                                )
-                                if cached is not None:
-                                    logger.info(
-                                        "[cache] HIT %s data_id=%s → %s (%d rows, lookup+reload %.3fs)",
-                                        method, data_id, bare, len(cached),
-                                        time.perf_counter() - lookup_start,
+                                if requested_chunk_size is not None:
+                                    if await backend.table_exists(
+                                        self._qualify(sch, bare, backend)
+                                    ):
+                                        iterator = manager._iter_table_chunks(
+                                            backend,
+                                            sch,
+                                            bare,
+                                            cols or None,
+                                            requested_chunk_size,
+                                        )
+                                        logger.info(
+                                            "[cache] HIT %s data_id=%s → %s "
+                                            "(streaming, chunk_size=%s, lookup+reload %.3fs)",
+                                            method, data_id, bare, requested_chunk_size,
+                                            time.perf_counter() - lookup_start,
+                                        )
+                                        return manager._make_hit_response(
+                                            payload, None, bare, sch, stored_envelope,
+                                            opidx=opidx, assigned=assigned,
+                                            registry_generated=generated,
+                                            result_cols=result_cols,
+                                            chunk_size=requested_chunk_size,
+                                            iterator=iterator,
+                                        )
+                                    cached = None
+                                else:
+                                    cached = await manager._load_generated_table(
+                                        backend,
+                                        manager._qualify(sch, bare, backend),
+                                        cols,
                                     )
-                                    return manager._make_hit_response(
-                                        payload, cached, bare, sch, stored_envelope,
-                                        opidx=opidx, assigned=assigned,
-                                        registry_generated=generated,
-                                        result_cols=result_cols,
-                                    )
+                                    if cached is not None:
+                                        logger.info(
+                                            "[cache] HIT %s data_id=%s → %s (%d rows, lookup+reload %.3fs)",
+                                            method, data_id, bare, len(cached),
+                                            time.perf_counter() - lookup_start,
+                                        )
+                                        return manager._make_hit_response(
+                                            payload, cached, bare, sch, stored_envelope,
+                                            opidx=opidx, assigned=assigned,
+                                            registry_generated=generated,
+                                            result_cols=result_cols,
+                                        )
                             logger.info(
                                 "[cache] MISS %s data_id=%s — registry row found but reload failed",
                                 method, data_id,
@@ -1314,6 +1549,7 @@ class CacheManager:
                                     if k not in (
                                         "result", "new_table", "result_metadata",
                                         "is_error", "message", "error_message",
+                                        "iterator",
                                         "cache_kind", "ref_schema", "ref_table",
                                         "owns_table", "result_cols",
                                         "order_schema", "order_table",
