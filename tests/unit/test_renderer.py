@@ -245,6 +245,25 @@ def test_public_value_polars_returns_polars_and_remembers_metadata():
     assert mf._pop_result_meta(out) is None
 
 
+def test_result_metadata_does_not_match_recycled_object_id(monkeypatch):
+    import memframe.db_manager.context as context
+
+    class _Carrier:
+        pass
+
+    mf = MemFrame()
+    original = _Carrier()
+    replacement = _Carrier()
+    monkeypatch.setattr(
+        context,
+        "id",
+        lambda obj: 424242 if obj in (original, replacement) else id(obj),
+        raising=False,
+    )
+    mf._remember_result_meta(original, {"generated_cols": ["stale"]})
+    assert mf._pop_result_meta(replacement) is None
+
+
 def test_public_value_leaves_scalars_lists_and_dicts_untouched():
     for value in (3, "x", [1, 2], {"k": 1}):
         out = _public_value(_envelope(value), renderer="inline", owner=MemFrame())

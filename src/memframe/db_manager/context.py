@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import inspect
 import logging
+import weakref
 from typing import TYPE_CHECKING, Any, Optional
 from functools import wraps
 
@@ -68,7 +69,12 @@ def _public_value(value: Any, *, renderer: str = "inline", owner: Any = None) ->
     rendered = render_table(result, renderer)
     if meta is not None and hasattr(rendered, "attrs"):
         rendered.attrs["memframe_op"] = meta
-    if meta is not None and rendered is not result and owner is not None:
+    if (
+        meta is not None
+        and rendered is not result
+        and owner is not None
+        and not hasattr(rendered, "attrs")
+    ):
         owner._remember_result_meta(rendered, meta)
     return rendered
 
@@ -115,12 +121,18 @@ class ContextManager:
         self._wrappers = None
 
     def _remember_result_meta(self, value: Any, meta: dict) -> None:
-        # ponytail: polars tables have no .attrs, so keep an id-keyed map for
-        # the next `ctx[col] = result` assignment. Bounded to 8 entries.
+        # ponytail: polars/inline tables have no .attrs, so keep an id-keyed
+        # weakref map for the next `ctx[col] = result` assignment. Bounded to
+        # 8 entries; the identity check prevents stale metadata matching a
+        # recycled Python object id.
+        try:
+            ref = weakref.ref(value)
+        except TypeError:
+            return
         cache = getattr(self, "_result_meta", None)
         if cache is None:
             cache = self._result_meta = {}
-        cache[id(value)] = meta
+        cache[id(value)] = (ref, meta)
         while len(cache) > 8:
             cache.pop(next(iter(cache)))
 
@@ -128,7 +140,11 @@ class ContextManager:
         cache = getattr(self, "_result_meta", None)
         if not cache:
             return None
-        return cache.pop(id(value), None)
+        entry = cache.pop(id(value), None)
+        if entry is None:
+            return None
+        ref, meta = entry
+        return meta if ref() is value else None
 
     def _lazy_init_wrappers(self):
         if self._wrappers is not None:

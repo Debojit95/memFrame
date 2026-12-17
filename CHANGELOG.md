@@ -6,6 +6,15 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.21.2] - 2026-12-17
+
+### Fixed
+- Result metadata for column assignment is now stored with a weak reference and
+  verified by object identity. A literal value (`list`, `tuple`, `Series`, or
+  array) can no longer inherit stale metadata from a discarded result whose
+  object ID was reused, which previously could silently rename or drop an
+  earlier assigned column.
+
 ## [0.21.1] - 2026-12-17
 
 ### Changed
