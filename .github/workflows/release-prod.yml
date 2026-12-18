@@ -24,5 +24,7 @@ jobs:
       - run: uvx twine check dist/*
       - name: Verify version matches input
         run: grep -q "version = \"${{ github.event.inputs.version }}\"" pyproject.toml
+      - name: Generate PEP 740 attestations
+        uses: astral-sh/attest-action@feb3cb0c981e24ce823147a4d0027be06c8276d5 # v0.0.8
       - name: Publish to PyPI
         run: uv publish --trusted-publishing always
