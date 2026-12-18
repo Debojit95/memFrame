@@ -12,7 +12,7 @@ ctx["score_filled"] = ctx.groupby("region").fillna("score", method="mean")
 ```
 
 ```python
-await ctx.aset("score_filled", await ctx.groupby("region").afillna("score", method="mean"))
+ctx["score_filled"] = await ctx.groupby("region").afillna("score", method="mean")
 ```
 
 The filled `cleaned_<column>_<method>_filled` column is written into the source

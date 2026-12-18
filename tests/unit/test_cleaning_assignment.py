@@ -98,6 +98,17 @@ def test_single_column_cleaning_assignment(ctx, name, run, source):
     assert not [c for c in frame.columns if c.startswith("cleaned_")], name
 
 
+def test_async_item_assignment_adopts_awaited_interpolate(ctx):
+    async def run():
+        ctx["score_interpolated"] = await ctx.ainterpolate(column="num")
+
+    asyncio.run(run())
+    frame = _frame(ctx)
+
+    assert frame["score_interpolated"].tolist() == [1.0, 2.0, 3.0, 4.0, 100.0]
+    assert "cleaned_num_interpolated" not in frame.columns
+
+
 def test_cleaning_assignment_retargets_and_copies_cache(ctx):
     ctx["clean1"] = ctx.fillna("num")
     entries = _entries(ctx, "fillna")

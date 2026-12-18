@@ -65,12 +65,9 @@ ctx["score_filled"] = ctx.fillna(column="score", method="mean")
 ```python
 # ctx is defined in the Example Data setup
 
-await ctx.aset(
-    "region_valid",
-    await ctx.afilter_valid(
-        column="region",
-        valid_values=["North", "South"],
-    ),
+ctx["region_valid"] = await ctx.afilter_valid(
+    column="region",
+    valid_values=["North", "South"],
 )
 ```
 
@@ -126,14 +123,11 @@ ctx["score_filled_mean"] = ctx.fillna(
 ```
 
 ```python
-await ctx.aset(
-    "notes_filled",
-    await ctx.afillna(
-        column="notes",
-        method="constant",
-        value="unknown",
-        dtype="categorical",
-    ),
+ctx["notes_filled"] = await ctx.afillna(
+    column="notes",
+    method="constant",
+    value="unknown",
+    dtype="categorical",
 )
 ```
 
@@ -173,14 +167,11 @@ ctx["score_interpolated"] = ctx.interpolate(column="score")
 ```
 
 ```python
-await ctx.aset(
-    "score_interpolated_limited",
-    await ctx.ainterpolate(
-        column="score",
-        limit=1,
-        limit_direction="both",
-        limit_area="inside",
-    ),
+ctx["score_interpolated_limited"] = await ctx.ainterpolate(
+    column="score",
+    limit=1,
+    limit_direction="both",
+    limit_area="inside",
 )
 ```
 
@@ -292,7 +283,7 @@ ctx["salary_clipped"] = ctx.clip(column="salary", lower=0, upper=250000)
 ```
 
 ```python
-await ctx.aset("score_clipped", await ctx.aclip(column="score", lower=0, upper=100))
+ctx["score_clipped"] = await ctx.aclip(column="score", lower=0, upper=100)
 ```
 
 Parameters:
@@ -313,7 +304,7 @@ ctx["salary_outliers_dropped"] = ctx.drop_outliers(column="salary", z_thresh=3.0
 ```
 
 ```python
-await ctx.aset("sales_outliers_dropped", await ctx.adrop_outliers(column="sales", z_thresh=2.5))
+ctx["sales_outliers_dropped"] = await ctx.adrop_outliers(column="sales", z_thresh=2.5)
 ```
 
 ### `to_numeric`
@@ -360,12 +351,9 @@ ctx["region_mapped"] = ctx.map_values(
 ```
 
 ```python
-await ctx.aset(
-    "category_mapped",
-    await ctx.amap_values(
-        column="category",
-        mapping={"A": "Alpha", "B": "Beta"},
-    ),
+ctx["category_mapped"] = await ctx.amap_values(
+    column="category",
+    mapping={"A": "Alpha", "B": "Beta"},
 )
 ```
 
@@ -382,12 +370,9 @@ ctx["region_valid"] = ctx.filter_valid(
 ```
 
 ```python
-await ctx.aset(
-    "region_valid_compact",
-    await ctx.afilter_valid(
-        column="region",
-        valid_values=["North"],
-    ),
+ctx["region_valid_compact"] = await ctx.afilter_valid(
+    column="region",
+    valid_values=["North"],
 )
 ```
 
@@ -407,13 +392,10 @@ ctx["region_compressed"] = ctx.compress_rare(
 ```
 
 ```python
-await ctx.aset(
-    "category_compressed",
-    await ctx.acompress_rare(
-        column="category",
-        min_count=5,
-        other_label="rare",
-    ),
+ctx["category_compressed"] = await ctx.acompress_rare(
+    column="category",
+    min_count=5,
+    other_label="rare",
 )
 ```
 
@@ -429,7 +411,7 @@ ctx["date_fixed"] = ctx.fix_dates(column="date")
 ```
 
 ```python
-await ctx.aset("event_time_fixed", await ctx.afix_dates(column="event_time"))
+ctx["event_time_fixed"] = await ctx.afix_dates(column="event_time")
 ```
 
 ### `clip_dates`
@@ -446,10 +428,7 @@ ctx["date_clipped"] = ctx.clip_dates(
 ```
 
 ```python
-await ctx.aset(
-    "event_time_clipped",
-    await ctx.aclip_dates(column="event_time", min_dt="2023-01-01"),
-)
+ctx["event_time_clipped"] = await ctx.aclip_dates(column="event_time", min_dt="2023-01-01")
 ```
 
 Parameters:

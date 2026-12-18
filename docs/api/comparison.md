@@ -62,7 +62,7 @@ ctx["high_earner"] = ctx.compare("salary >= bonus")
 ```python
 # ctx is defined in the Example Data setup
 
-await ctx.aset("region_eq_category", await ctx.acompare("region == category"))
+ctx["region_eq_category"] = await ctx.acompare("region == category")
 ```
 
 The expression is parsed by `src/memframe/utils/str_compare_parser.py`.
@@ -81,7 +81,7 @@ ctx["salary_ge_bonus"] = ctx.compare("salary", "bonus", ">=")
 ```python
 # ctx is defined in the Example Data setup
 
-await ctx.aset("date_lt_event_time", await ctx.acompare("date", "event_time", "<"))
+ctx["date_lt_event_time"] = await ctx.acompare("date", "event_time", "<")
 ```
 
 Both forms route identically; pick the expression form for compact,

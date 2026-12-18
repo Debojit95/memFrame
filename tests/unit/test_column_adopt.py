@@ -119,6 +119,17 @@ def test_async_aset_adopts_generated_column(ctx):
     assert "q" not in frame.columns
 
 
+def test_async_item_assignment_adopts_awaited_generated_column(ctx):
+    async def run():
+        ctx["w"] = await ctx.ainsert("q", [11, 12, 13])
+
+    asyncio.run(run())
+    frame = _frame(ctx)
+
+    assert frame["w"].tolist() == [11, 12, 13]
+    assert "q" not in frame.columns
+
+
 def _insert_entries(ctx):
     backend = ctx.memframe._backend
     return asyncio.run(

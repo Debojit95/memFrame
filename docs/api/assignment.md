@@ -11,7 +11,9 @@ an operation that generates exactly one column. `ctx.col("name") = ...` is
 invalid Python — `ctx.col(...)` is a function call, so use `ctx["name"]` for
 assignment.
 
-Assignment is synchronous. Inside a coroutine use `await ctx.aset(...)`.
+The same assignment syntax works in async code: await the operation result on
+the right-hand side. `await ctx.aset(key, value)` is also available as an
+explicitly awaitable form.
 
 ## Literal values
 
@@ -56,6 +58,12 @@ exposes a model-facing `target_col` argument on arithmetic tools; it uses this
 same adoption path internally.
 
 Async form:
+
+```python
+ctx["clean"] = await ctx.afillna("score")
+```
+
+The explicit async assignment call is equivalent:
 
 ```python
 await ctx.aset("clean", await ctx.afillna("score"))

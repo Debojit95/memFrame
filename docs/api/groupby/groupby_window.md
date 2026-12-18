@@ -33,10 +33,10 @@ ctx["group_exp_sum"] = ctx.groupby("region").expanding(order_by="date").sum("sal
 ```python
 # ctx is defined in the Example Data setup
 
-await ctx.aset("group_roll_mean", await ctx.groupby("region").arolling(
+ctx["group_roll_mean"] = await ctx.groupby("region").arolling(
     column="sales", window=3, func="mean",
     group_cols="region", order_by="date",
-))
+)
 ```
 
 !!! note
@@ -132,13 +132,13 @@ sample = ctx.groupby("region").rolling(3, order_by="date").agg("sales", ["sum", 
 ```python
 # ctx is defined in the Example Data setup
 
-await ctx.aset("group_roll_mean", await ctx.groupby("region").arolling(
+ctx["group_roll_mean"] = await ctx.groupby("region").arolling(
     column="sales", window=3, func="mean",
     group_cols="region", order_by="date",
-))
-await ctx.aset("group_exp_sum", await ctx.groupby("region").aexpanding(
+)
+ctx["group_exp_sum"] = await ctx.groupby("region").aexpanding(
     column="sales", func="sum", group_cols="region", order_by="date",
-))
+)
 ```
 
 `order_by` is optional — omit it to use the natural `_mf_idx` order inside each group:
@@ -224,10 +224,10 @@ ctx["group_roll_sum"] = ctx.groupby("region", "date").rolling(3, order_by="date"
 ```
 
 ```python
-await ctx.aset("group_exp_mean", await ctx.groupby("region", "date").aexpanding(
+ctx["group_exp_mean"] = await ctx.groupby("region", "date").aexpanding(
     column="sales", func="mean",
     group_cols=["region", "month"], order_by="date",
-))
+)
 ```
 
 Direct calls accept the same shapes — a single name or a list:

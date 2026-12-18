@@ -433,7 +433,7 @@ ctx["gap"] = ctx.datetime_diff(column="event_time")
 ```
 
 ```python
-await ctx.aset("gap", await ctx.adatetime_diff(column="event_time"))
+ctx["gap"] = await ctx.adatetime_diff(column="event_time")
 ```
 
 Without an assignment the diff column is named `{column}__diff_seconds`.

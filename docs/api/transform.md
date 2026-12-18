@@ -26,9 +26,9 @@ cyclical = ctx.cyclical_encode(column="event_time", features=["month", "dow"])
 
 ```python
 # ctx is defined in the Example Data setup
-await ctx.aset("age_scaled", await ctx.ascale(column="age"))
-await ctx.aset("salary_robust", await ctx.arobust_scale(column="salary"))
-await ctx.aset("sales_log", await ctx.alog_transform(column="sales", base="e", epsilon=1))
+ctx["age_scaled"] = await ctx.ascale(column="age")
+ctx["salary_robust"] = await ctx.arobust_scale(column="salary")
+ctx["sales_log"] = await ctx.alog_transform(column="sales", base="e", epsilon=1)
 encoded = await ctx.aonehot(column="region", max_categories=10)
 ```
 
@@ -122,9 +122,9 @@ cyclical = ctx.cyclical_encode(column="event_time", features=["month", "dow", "h
 
 ```python
 # Async equivalents
-await ctx.aset("age_scaled", await ctx.ascale(column="age"))
-await ctx.aset("salary_robust", await ctx.arobust_scale(column="salary", quantile_range=(10, 90)))
-await ctx.aset("sales_log", await ctx.alog_transform(column="sales", base="10", epsilon=0))
+ctx["age_scaled"] = await ctx.ascale(column="age")
+ctx["salary_robust"] = await ctx.arobust_scale(column="salary", quantile_range=(10, 90))
+ctx["sales_log"] = await ctx.alog_transform(column="sales", base="10", epsilon=0)
 ```
 
 Most transform methods materialize a new cache table (`<table>__op_<n>`) internally. The public return is the sample DataFrame; `new_table`, `involved_cols`, `generated_cols` remain internal to cache/AI.
@@ -143,13 +143,10 @@ ctx["sales_map"] = ctx.map(
 ```
 
 ```python
-await ctx.aset(
-    "region_map",
-    await ctx.amap(
-        func="UPPER(x)",
-        columns=["region"],
-        na_action="ignore",
-    ),
+ctx["region_map"] = await ctx.amap(
+    func="UPPER(x)",
+    columns=["region"],
+    na_action="ignore",
 )
 ```
 
@@ -180,8 +177,8 @@ ctx["salary_scaled"] = ctx.scale(column="salary")
 ```
 
 ```python
-await ctx.aset("age_scaled", await ctx.ascale(column="age"))
-await ctx.aset("salary_scaled", await ctx.ascale(column="salary"))
+ctx["age_scaled"] = await ctx.ascale(column="age")
+ctx["salary_scaled"] = await ctx.ascale(column="salary")
 ```
 
 Parameters:
@@ -206,7 +203,7 @@ ctx["score_minmax"] = ctx.minmax(column="score")
 ```
 
 ```python
-await ctx.aset("score_minmax", await ctx.aminmax(column="score"))
+ctx["score_minmax"] = await ctx.aminmax(column="score")
 ```
 
 Parameters:
@@ -229,7 +226,7 @@ ctx["sales_robust"] = ctx.robust_scale(column="sales", quantile_range=(10, 90))
 ```
 
 ```python
-await ctx.aset("salary_robust", await ctx.arobust_scale(column="salary", quantile_range=(25, 75)))
+ctx["salary_robust"] = await ctx.arobust_scale(column="salary", quantile_range=(25, 75))
 ```
 
 Parameters:
@@ -253,7 +250,7 @@ ctx["age_maxabs"] = ctx.maxabs_scale(column="age")
 ```
 
 ```python
-await ctx.aset("sales_maxabs", await ctx.amaxabs_scale(column="sales"))
+ctx["sales_maxabs"] = await ctx.amaxabs_scale(column="sales")
 ```
 
 Parameters:
@@ -276,7 +273,7 @@ ctx["sales_normalized_l1"] = ctx.normalize(column="sales", norm="l1")
 ```
 
 ```python
-await ctx.aset("sales_normalized_l2", await ctx.anormalize(column="sales", norm="l2"))
+ctx["sales_normalized_l2"] = await ctx.anormalize(column="sales", norm="l2")
 ```
 
 Parameters:
@@ -300,7 +297,7 @@ ctx["score_binned"] = ctx.bin(column="score", bins=4, strategy="quantile")
 ```
 
 ```python
-await ctx.aset("age_binned", await ctx.abin(column="age", bins=3, strategy="quantile"))
+ctx["age_binned"] = await ctx.abin(column="age", bins=3, strategy="quantile")
 ```
 
 Parameters:
@@ -328,8 +325,8 @@ result = ctx.get_dummies(column="region")         # → onehot
 ```
 
 ```python
-await ctx.aset("age_cut", await ctx.acut(column="age", bins=3))
-await ctx.aset("age_qcut", await ctx.aqcut(column="age", bins=4))
+ctx["age_cut"] = await ctx.acut(column="age", bins=3)
+ctx["age_qcut"] = await ctx.aqcut(column="age", bins=4)
 result = await ctx.aget_dummies(column="region", max_categories=5)
 ```
 
@@ -347,7 +344,7 @@ ctx["x_pow2"] = ctx.poly(column="x", degree=2)
 ```
 
 ```python
-await ctx.aset("age_pow2", await ctx.apoly(column="age", degree=2))
+ctx["age_pow2"] = await ctx.apoly(column="age", degree=2)
 ```
 
 Parameters:
@@ -369,7 +366,7 @@ ctx["sales_age_interaction"] = ctx.interact(column1="sales", column2="age")
 ```
 
 ```python
-await ctx.aset("age_salary_interaction", await ctx.ainteract(column1="age", column2="salary"))
+ctx["age_salary_interaction"] = await ctx.ainteract(column1="age", column2="salary")
 ```
 
 Parameters:
@@ -392,7 +389,7 @@ ctx["count_log"] = ctx.log_transform(column="count", base="e", epsilon=0.5)
 ```
 
 ```python
-await ctx.aset("sales_log", await ctx.alog_transform(column="sales", base="e", epsilon=0))
+ctx["sales_log"] = await ctx.alog_transform(column="sales", base="e", epsilon=0)
 ```
 
 Parameters:
@@ -419,7 +416,7 @@ ctx["score_quantile_normal"] = ctx.quantile_transform(column="score", output="no
 ```
 
 ```python
-await ctx.aset("sales_quantile", await ctx.aquantile_transform(column="sales", output="uniform"))
+ctx["sales_quantile"] = await ctx.aquantile_transform(column="sales", output="uniform")
 ```
 
 Parameters:
@@ -441,7 +438,7 @@ ctx["sales_boxcox"] = ctx.power_transform(column="sales", method="box-cox")  # r
 ```
 
 ```python
-await ctx.aset("sales_power", await ctx.apower_transform(column="sales", method="yeo-johnson"))
+ctx["sales_power"] = await ctx.apower_transform(column="sales", method="yeo-johnson")
 ```
 
 Parameters:
@@ -489,7 +486,7 @@ ctx["category_label"] = ctx.label_encode(column="category")
 ```
 
 ```python
-await ctx.aset("region_label", await ctx.alabel_encode(column="region"))
+ctx["region_label"] = await ctx.alabel_encode(column="region")
 ```
 
 Parameters:
@@ -510,7 +507,7 @@ ctx["region_ordinal"] = ctx.ordinal_encode(column="region")
 ```
 
 ```python
-await ctx.aset("region_ordinal", await ctx.aordinal_encode(column="region"))
+ctx["region_ordinal"] = await ctx.aordinal_encode(column="region")
 ```
 
 Parameters:
@@ -530,7 +527,7 @@ ctx["region_freq"] = ctx.frequency_encode(column="region")
 ```
 
 ```python
-await ctx.aset("region_freq", await ctx.afrequency_encode(column="region"))
+ctx["region_freq"] = await ctx.afrequency_encode(column="region")
 ```
 
 Parameters:
@@ -570,8 +567,8 @@ ctx["score_present"] = ctx.binarize(column="score")                   # NOT NULL
 ```
 
 ```python
-await ctx.aset("region_is_north", await ctx.abinarize(column="region", value="North"))
-await ctx.aset("age_over_30", await ctx.abinarize(column="age", condition="> 30"))
+ctx["region_is_north"] = await ctx.abinarize(column="region", value="North")
+ctx["age_over_30"] = await ctx.abinarize(column="age", condition="> 30")
 ```
 
 Parameters:

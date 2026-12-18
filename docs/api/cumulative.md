@@ -20,7 +20,7 @@ ctx["ytd"] = ctx.cumsum("sales", order_col="date")
 
 ```python
 # ctx is defined in the Example Data setup
-await ctx.aset("ytd", await ctx.acumsum("sales", order_col="date"))
+ctx["ytd"] = await ctx.acumsum("sales", order_col="date")
 ```
 
 `cumulative` is top-level (`ctx.cumsum`, not `ctx.dt.*`) — `dt` is
@@ -71,8 +71,8 @@ ctx["cum_count"] = ctx.cumcount("id")
 ```python
 # ctx is defined in the Example Data setup
 
-await ctx.aset("ytd", await ctx.acumsum("sales", order_col="date"))
-await ctx.aset("running_avg", await ctx.acummean("score"))
+ctx["ytd"] = await ctx.acumsum("sales", order_col="date")
+ctx["running_avg"] = await ctx.acummean("score")
 ```
 
 `order_col` is optional — omit it to use physical row order:
@@ -114,7 +114,7 @@ ctx["ytd"] = ctx.cumsum("sales", order_col="date")
 ```
 
 ```python
-await ctx.aset("ytd", await ctx.acumsum("sales", order_col="date"))
+ctx["ytd"] = await ctx.acumsum("sales", order_col="date")
 ```
 
 Example `x=[1.0, 2.0, 3.0]` → `cum_x_sum=[1.0, 3.0, 6.0]`.
@@ -130,7 +130,7 @@ ctx["cum_prod"] = ctx.cumprod("sales", order_col="date")
 ```
 
 ```python
-await ctx.aset("cum_prod", await ctx.acumprod("sales", order_col="date"))
+ctx["cum_prod"] = await ctx.acumprod("sales", order_col="date")
 ```
 
 Negative inputs abort the whole operation with `is_error True` (engines
@@ -149,8 +149,8 @@ ctx["running_min"] = ctx.cummin("sales", order_col="date")
 ```
 
 ```python
-await ctx.aset("running_max", await ctx.acummax("sales", order_col="date"))
-await ctx.aset("running_min", await ctx.acummin("sales", order_col="date"))
+ctx["running_max"] = await ctx.acummax("sales", order_col="date")
+ctx["running_min"] = await ctx.acummin("sales", order_col="date")
 ```
 
 ### `cummean`
@@ -162,7 +162,7 @@ ctx["running_avg"] = ctx.cummean("score")
 ```
 
 ```python
-await ctx.aset("running_avg", await ctx.acummean("score"))
+ctx["running_avg"] = await ctx.acummean("score")
 ```
 
 `NULL` values are ignored by the aggregation but still occupy a row, so a
@@ -182,7 +182,7 @@ ctx["cum_count"] = ctx.cumcount("id", order_col="event_time")
 ```
 
 ```python
-await ctx.aset("cum_count", await ctx.acumcount("id", order_col="event_time"))
+ctx["cum_count"] = await ctx.acumcount("id", order_col="event_time")
 ```
 
 The result column is `BIGINT` on PostgreSQL/DuckDB and `UInt64` on
@@ -200,8 +200,8 @@ ctx["running_var"] = ctx.cumvar("score", order_col="date")
 ```
 
 ```python
-await ctx.aset("running_std", await ctx.acumstd("score", order_col="date"))
-await ctx.aset("running_var", await ctx.acumvar("score", order_col="date"))
+ctx["running_std"] = await ctx.acumstd("score", order_col="date")
+ctx["running_var"] = await ctx.acumvar("score", order_col="date")
 ```
 
 A single-row frame yields `0.0` (population denominator `n`, not `n-1`).

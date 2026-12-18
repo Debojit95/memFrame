@@ -28,9 +28,9 @@ ctx["sales_rolling_mean"] = ctx.rolling(column="sales", window=3, func="mean", o
 # ctx is defined in the Example Data setup
 
 preview = await ctx.ahead()
-await ctx.aset("score_filled", await ctx.afillna("score", method="mean"))
+ctx["score_filled"] = await ctx.afillna("score", method="mean")
 totals = await ctx.agroupby("region").sum("sales")
-await ctx.aset("sales_rolling_mean", await ctx.arolling(column="sales", window=3, func="mean", order_by="date"))
+ctx["sales_rolling_mean"] = await ctx.arolling(column="sales", window=3, func="mean", order_by="date")
 ```
 
 ## Creating Datasets

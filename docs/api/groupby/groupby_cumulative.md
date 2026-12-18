@@ -24,7 +24,7 @@ ctx["group_running_avg"] = ctx.groupby("region").cummean("score")
 ```python
 # ctx is defined in the Example Data setup
 
-await ctx.aset("group_ytd", await ctx.groupby("region").acumsum("sales", order_col="date"))
+ctx["group_ytd"] = await ctx.groupby("region").acumsum("sales", order_col="date")
 ```
 
 !!! note
@@ -87,7 +87,7 @@ ctx["group_cum_count"] = ctx.groupby("region", "date").cumcount("id")
 ```python
 # ctx is defined in the Example Data setup
 
-await ctx.aset("group_ytd", await ctx.groupby("region").acumsum("sales", order_col="date"))
+ctx["group_ytd"] = await ctx.groupby("region").acumsum("sales", order_col="date")
 ```
 
 `order_col` is optional — omit it to use physical row order:
@@ -127,7 +127,7 @@ ctx["group_ytd"] = ctx.groupby("region").cumsum("sales", order_col="date")
 ```
 
 ```python
-await ctx.aset("group_ytd", await ctx.groupby("region").acumsum("sales", order_col="date"))
+ctx["group_ytd"] = await ctx.groupby("region").acumsum("sales", order_col="date")
 ```
 
 ### `cumprod`

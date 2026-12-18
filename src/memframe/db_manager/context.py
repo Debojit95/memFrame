@@ -261,7 +261,9 @@ class ContextManager:
 
         A single-column operation result is adopted under the assigned name
         (``ctx["clean"] = ctx.fillna(column)``). Literal values are inserted
-        positionally. Use ``await ctx.aset(...)`` from async code.
+        positionally. In async code, await the operation on the right-hand
+        side (``ctx["clean"] = await ctx.afillna(column)``);
+        ``await ctx.aset(...)`` is also available as an explicit async form.
         """
         if not isinstance(key, str):
             raise TypeError("column name must be a string")
@@ -283,7 +285,7 @@ class ContextManager:
         self.insert(key, value)
 
     async def aset(self, key: str, value: Any) -> None:
-        """Asynchronous form of ``ctx[key] = value``."""
+        """Explicitly awaitable form of ``ctx[key] = value``."""
         if not isinstance(key, str):
             raise TypeError("column name must be a string")
         meta = getattr(value, "attrs", {}).get("memframe_op")

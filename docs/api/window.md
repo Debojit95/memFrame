@@ -29,9 +29,9 @@ ctx["sales_rolling_mean_fluent"] = ctx.on("sales").rolling(7).mean(order_by="dat
 ```python
 # ctx is defined in the Example Data setup
 
-await ctx.aset("sales_rolling_mean", await ctx.arolling(column="sales", window=7, func="mean", order_by="date"))
-await ctx.aset("sales_expanding_sum", await ctx.aexpanding(column="sales", func="sum", order_by="date"))
-await ctx.aset("sales_ewm_mean", await ctx.aewm(column="sales", span=3, func="mean", order_by="date"))
+ctx["sales_rolling_mean"] = await ctx.arolling(column="sales", window=7, func="mean", order_by="date")
+ctx["sales_expanding_sum"] = await ctx.aexpanding(column="sales", func="sum", order_by="date")
+ctx["sales_ewm_mean"] = await ctx.aewm(column="sales", span=3, func="mean", order_by="date")
 ```
 
 Each single-stat window call generates one column, so it can be named with
@@ -149,9 +149,9 @@ ctx["sales_rolling_mean_fluent"] = ctx.on("sales").rolling(7).mean(order_by="dat
 ```python
 # ctx is defined in the Example Data setup
 
-await ctx.aset("sales_rolling_mean", await ctx.arolling(column="sales", window=7, func="mean", order_by="date"))
-await ctx.aset("sales_expanding_sum", await ctx.aexpanding(column="sales", func="sum", order_by="date", min_periods=3))
-await ctx.aset("sales_ewm_mean", await ctx.aewm(column="sales", span=3, func="mean", order_by="date"))
+ctx["sales_rolling_mean"] = await ctx.arolling(column="sales", window=7, func="mean", order_by="date")
+ctx["sales_expanding_sum"] = await ctx.aexpanding(column="sales", func="sum", order_by="date", min_periods=3)
+ctx["sales_ewm_mean"] = await ctx.aewm(column="sales", span=3, func="mean", order_by="date")
 ```
 
 `order_by` is optional — omit it to use the natural `_mf_idx` upload order:

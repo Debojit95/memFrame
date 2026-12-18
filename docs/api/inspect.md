@@ -350,7 +350,7 @@ ctx["region"] = ["retail", "enterprise", "retail"]
 ```
 
 ```python
-await ctx.aset("region", ["retail", "enterprise", "retail"])
+ctx["region"] = ["retail", "enterprise", "retail"]
 ```
 
 Values are positional in row (`_mf_idx`) order; a scalar is broadcast. Missing

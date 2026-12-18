@@ -245,6 +245,25 @@ def test_public_value_polars_returns_polars_and_remembers_metadata():
     assert mf._pop_result_meta(out) is None
 
 
+def test_async_item_assignment_awaited_result_inline():
+    async def run():
+        mf = MemFrame(
+            connection_type="local",
+            connection_params={"db_path": ":memory:"},
+        )
+        await mf.aconnect()
+        try:
+            ctx = await mf.aupload_df(_df(), filename="async_item_inline")
+            ctx["twice"] = await ctx.aadd("a", "a")
+            return await ctx.ahead(10)
+        finally:
+            await mf.aclose()
+
+    out = asyncio.run(run())
+    assert isinstance(out, InlineTable)
+    assert "twice" in out
+
+
 def test_result_metadata_does_not_match_recycled_object_id(monkeypatch):
     import memframe.db_manager.context as context
 

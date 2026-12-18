@@ -81,10 +81,7 @@ ctx["total_income"] = ctx.add("salary", "bonus")
 ```python
 # ctx is defined in the Example Data setup
 
-await ctx.aset(
-    "normalized_salary",
-    await ctx.anormalize_range("salary"),
-)
+ctx["normalized_salary"] = await ctx.anormalize_range("salary")
 ```
 
 ## Binary Operations
@@ -100,8 +97,8 @@ ctx["salary_per_age"] = ctx.div("salary", "age")
 ```
 
 ```python
-await ctx.aset("net_sales", await ctx.asubtract("sales", "bonus"))
-await ctx.aset("sales_x_age", await ctx.amul("sales", "age"))
+ctx["net_sales"] = await ctx.asubtract("sales", "bonus")
+ctx["sales_x_age"] = await ctx.amul("sales", "age")
 ```
 
 Parameters:
@@ -124,7 +121,7 @@ ctx["salary_mod"] = ctx.mod("salary", 1000)
 ```
 
 ```python
-await ctx.aset("age_mod", await ctx.amod("age", "8"))
+ctx["age_mod"] = await ctx.amod("age", "8")
 ```
 
 ### `pow`
@@ -137,7 +134,7 @@ ctx["age_squared"] = ctx.pow("age", 2)
 ```
 
 ```python
-await ctx.aset("sales_cubed", await ctx.apow("sales", "3"))
+ctx["sales_cubed"] = await ctx.apow("sales", "3")
 ```
 
 ## Unary Operations
@@ -150,7 +147,7 @@ ctx["neg_score"] = ctx.negate("score")
 ```
 
 ```python
-await ctx.aset("abs_score", await ctx.aabs("score"))
+ctx["abs_score"] = await ctx.aabs("score")
 ```
 
 ### `round`, `ceil`, `floor`, `truncate`
@@ -167,7 +164,7 @@ ctx["truncated_score"] = ctx.truncate("score", 0)
 ```
 
 ```python
-await ctx.aset("rounded_sales", await ctx.around("sales", 0))
+ctx["rounded_sales"] = await ctx.around("sales", 0)
 ```
 
 Parameters:
@@ -192,8 +189,8 @@ ctx["sqrt_age"] = ctx.sqrt("age")
 ```
 
 ```python
-await ctx.aset("exp_age", await ctx.aexp("age"))
-await ctx.aset("log10_salary", await ctx.alog10("salary"))
+ctx["exp_age"] = await ctx.aexp("age")
+ctx["log10_salary"] = await ctx.alog10("salary")
 ```
 
 Natural logarithm uses `LN()` on PostgreSQL and DuckDB, `log()` on ClickHouse.
@@ -251,7 +248,7 @@ trig_ctx["atan2_angle"] = trig_ctx.atan2("y", "x")
 ```
 
 ```python
-await trig_ctx.aset("theta", await trig_ctx.aatan2("y", "x"))
+trig_ctx["theta"] = await trig_ctx.aatan2("y", "x")
 ```
 
 ## Complex Operations
@@ -265,10 +262,7 @@ ctx["weighted"] = ctx.weighted_sum("salary", "bonus", 0.7, 0.3)
 ```
 
 ```python
-await ctx.aset(
-    "weighted_avg",
-    await ctx.aweighted_sum("salary", "bonus", 0.5, 0.5),
-)
+ctx["weighted_avg"] = await ctx.aweighted_sum("salary", "bonus", 0.5, 0.5)
 ```
 
 ### `percentage_change`
@@ -280,7 +274,7 @@ ctx["pct_change"] = ctx.percentage_change("salary", "bonus")
 ```
 
 ```python
-await ctx.aset("pct_change", await ctx.apercentage_change("salary", "bonus"))
+ctx["pct_change"] = await ctx.apercentage_change("salary", "bonus")
 ```
 
 ### `normalize_range`
@@ -292,7 +286,7 @@ ctx["normalized_salary"] = ctx.normalize_range("salary")
 ```
 
 ```python
-await ctx.aset("scaled_age", await ctx.anormalize_range("age"))
+ctx["scaled_age"] = await ctx.anormalize_range("age")
 ```
 
 ## Return Values and Errors

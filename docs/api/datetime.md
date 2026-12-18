@@ -26,7 +26,7 @@ ctx["event_year"] = ctx.dt.year("event_time")
 
 ```python
 # ctx is defined in the Example Data setup
-await ctx.aset("event_year", await ctx.dt.ayear("event_time"))
+ctx["event_year"] = await ctx.dt.ayear("event_time")
 ```
 
 `datetime` is `dt`-only (`ctx.dt.*`) — not `ctx.year` — to avoid
@@ -117,10 +117,10 @@ sample = ctx.dt.between("event_time", "2026-01-01", "2026-01-31")
 ```python
 # ctx is defined in the Example Data setup
 
-await ctx.aset("event_year", await ctx.dt.ayear("event_time"))
-await ctx.aset("event_month", await ctx.dt.afloor("event_time", "month"))
-await ctx.aset("event_is_weekend", await ctx.dt.ais_weekend("event_time"))
-await ctx.aset("event_day_name", await ctx.dt.aday_name("event_time"))
+ctx["event_year"] = await ctx.dt.ayear("event_time")
+ctx["event_month"] = await ctx.dt.afloor("event_time", "month")
+ctx["event_is_weekend"] = await ctx.dt.ais_weekend("event_time")
+ctx["event_day_name"] = await ctx.dt.aday_name("event_time")
 sample = await ctx.dt.aresample("event_time", "ME", agg={"sales": "sum"})
 sample = await ctx.dt.abetween("event_time", "2026-01-01", "2026-01-31")
 ```
@@ -150,7 +150,7 @@ ctx["event_dow"] = ctx.dt.extract("event_time", "dow")
 ```
 
 ```python
-await ctx.aset("event_quarter", await ctx.dt.aextract("event_time", "quarter"))
+ctx["event_quarter"] = await ctx.dt.aextract("event_time", "quarter")
 ```
 
 Parameters:
@@ -174,8 +174,8 @@ ctx["date_quarter"] = ctx.dt.quarter("date")
 ```
 
 ```python
-await ctx.aset("event_year", await ctx.dt.ayear("event_time"))
-await ctx.aset("date_month", await ctx.dt.amonth("date"))
+ctx["event_year"] = await ctx.dt.ayear("event_time")
+ctx["date_month"] = await ctx.dt.amonth("date")
 ```
 
 Assign the result to name it:
@@ -207,9 +207,9 @@ ctx["event_hour"] = ctx.dt.round("event_time", "hour")
 ```
 
 ```python
-await ctx.aset("event_week", await ctx.dt.afloor("event_time", "week"))
-await ctx.aset("event_year_start", await ctx.dt.aceil("event_time", "year"))
-await ctx.aset("event_day", await ctx.dt.around("event_time", "day"))
+ctx["event_week"] = await ctx.dt.afloor("event_time", "week")
+ctx["event_year_start"] = await ctx.dt.aceil("event_time", "year")
+ctx["event_day"] = await ctx.dt.around("event_time", "day")
 ```
 
 Parameters:
@@ -235,7 +235,7 @@ ctx["event_naive"] = ctx.dt.tz_localize("event_time", None)
 ```
 
 ```python
-await ctx.aset("event_new_york", await ctx.dt.atz_localize("event_time", "America/New_York"))
+ctx["event_new_york"] = await ctx.dt.atz_localize("event_time", "America/New_York")
 ```
 
 Parameters:
@@ -259,7 +259,7 @@ ctx["event_kolkata"] = ctx.dt.tz_convert("event_time", "Asia/Kolkata")
 ```
 
 ```python
-await ctx.aset("event_utc_converted", await ctx.dt.atz_convert("event_time", "UTC"))
+ctx["event_utc_converted"] = await ctx.dt.atz_convert("event_time", "UTC")
 ```
 
 Parameters:
@@ -324,7 +324,7 @@ ctx["event_epoch"] = ctx.dt.timestamp("event_time")
 ```
 
 ```python
-await ctx.aset("event_epoch", await ctx.dt.atimestamp("event_time"))
+ctx["event_epoch"] = await ctx.dt.atimestamp("event_time")
 ```
 
 Uses `EXTRACT(EPOCH ...)` on PostgreSQL, `epoch()` on DuckDB,
@@ -346,7 +346,7 @@ result = epoch_ctx.dt.from_timestamp(value=1704067200, tz="UTC")
 ```
 
 ```python
-await epoch_ctx.aset("epoch_time", await epoch_ctx.dt.afrom_timestamp(column="epoch_col"))
+epoch_ctx["epoch_time"] = await epoch_ctx.dt.afrom_timestamp(column="epoch_col")
 ```
 
 Parameters:
@@ -371,7 +371,7 @@ ctx["event_date_str"] = ctx.dt.strftime("event_time", "%Y-%m-%d")
 ```
 
 ```python
-await ctx.aset("event_date_str", await ctx.dt.astrftime("event_time", "%Y-%m-%d"))
+ctx["event_date_str"] = await ctx.dt.astrftime("event_time", "%Y-%m-%d")
 ```
 
 PostgreSQL converts via `_convert_strftime_format` (`%Y→YYYY`), DuckDB uses
@@ -404,7 +404,7 @@ date_ctx["date_parsed"] = date_ctx.dt.strptime("date_str", "%Y-%m-%d")
 ```
 
 ```python
-await date_ctx.aset("date_parsed", await date_ctx.dt.astrptime("date_str", "%Y-%m-%d"))
+date_ctx["date_parsed"] = await date_ctx.dt.astrptime("date_str", "%Y-%m-%d")
 ```
 
 PostgreSQL `TO_TIMESTAMP(col, sql_fmt)`, DuckDB `strptime()`, ClickHouse
@@ -429,8 +429,8 @@ ctx["event_minus_hour"] = ctx.dt.sub("event_time", "1 hour")
 ```
 
 ```python
-await ctx.aset("event_plus_week", await ctx.dt.aadd("event_time", "7 day"))
-await ctx.aset("event_minus_half_hour", await ctx.dt.asub("event_time", "30 minute"))
+ctx["event_plus_week"] = await ctx.dt.aadd("event_time", "7 day")
+ctx["event_minus_half_hour"] = await ctx.dt.asub("event_time", "30 minute")
 ```
 
 Parameters:
@@ -455,7 +455,7 @@ ctx["event_replaced"] = ctx.dt.replace("event_time", year=2000, month=1)
 ```
 
 ```python
-await ctx.aset("event_replaced", await ctx.dt.areplace("event_time", hour=0, minute=0))
+ctx["event_replaced"] = await ctx.dt.areplace("event_time", hour=0, minute=0)
 ```
 
 Parameters:
@@ -477,7 +477,7 @@ ctx["event_midnight"] = ctx.dt.normalize("event_time")
 ```
 
 ```python
-await ctx.aset("event_midnight", await ctx.dt.anormalize("event_time"))
+ctx["event_midnight"] = await ctx.dt.anormalize("event_time")
 ```
 
 `DATE_TRUNC('day')` on DuckDB/Postgres, `toStartOfDay()` on ClickHouse.
@@ -495,8 +495,8 @@ ctx["event_month_name"] = ctx.dt.month_name("event_time")  # January, February, 
 ```
 
 ```python
-await ctx.aset("event_day_name", await ctx.dt.aday_name("event_time"))
-await ctx.aset("event_month_name", await ctx.dt.amonth_name("event_time"))
+ctx["event_day_name"] = await ctx.dt.aday_name("event_time")
+ctx["event_month_name"] = await ctx.dt.amonth_name("event_time")
 ```
 
 Parameters:
@@ -522,10 +522,7 @@ ctx["gap_hours"] = ctx.dt.diff("date", "event_time", unit="hour")
 ```
 
 ```python
-await ctx.aset(
-    "gap_minutes",
-    await ctx.dt.adiff("date", "event_time", unit="minute"),
-)
+ctx["gap_minutes"] = await ctx.dt.adiff("date", "event_time", unit="minute")
 ```
 
 Parameters:
@@ -558,7 +555,7 @@ ctx["event_time_utc"] = ctx.dt.to_datetime("event_time", tz="UTC")   # attach ti
 ```
 
 ```python
-await date_ctx.aset("date_parsed_coerced", await date_ctx.dt.ato_datetime("date_str", errors="coerce"))
+date_ctx["date_parsed_coerced"] = await date_ctx.dt.ato_datetime("date_str", errors="coerce")
 ```
 
 Parameters:
@@ -699,10 +696,7 @@ ctx["biz"] = ctx.dt.add_offset("event_time", days=5, business_day=True)
 ```
 
 ```python
-await ctx.aset(
-    "next_month",
-    await ctx.dt.aadd_offset("event_time", months=1),
-)
+ctx["next_month"] = await ctx.dt.aadd_offset("event_time", months=1)
 ```
 
 Parameters:

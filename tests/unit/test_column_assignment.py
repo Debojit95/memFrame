@@ -114,6 +114,18 @@ def test_insert_still_accepts_list(ctx):
     assert _values(ctx, "inserted") == [7, 8, 9]
 
 
+def test_async_item_assignment_accepts_literal_values(ctx):
+    async def run():
+        ctx["from_async"] = [1.5, 2.5, 3.5]
+        ctx["broadcast"] = 7
+
+    asyncio.run(run())
+    frame = ctx.head(10)
+
+    assert frame["from_async"].tolist() == [1.5, 2.5, 3.5]
+    assert frame["broadcast"].tolist() == [7, 7, 7]
+
+
 def test_new_column_visible_in_public_view(ctx):
     ctx["assigned"] = [1, 2, 3]
     backend = ctx.memframe._backend
