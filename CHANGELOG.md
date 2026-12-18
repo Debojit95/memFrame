@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.21.3] - 2026-12-18
+
 ### Changed
 - Async API docs and examples now use item assignment with awaited results:
   `ctx["score_interpolated"] = await ctx.ainterpolate(column="score")`.
