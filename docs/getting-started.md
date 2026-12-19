@@ -247,6 +247,24 @@ Registered tables act like uploads: activate with `set_active(data_id)`
 `memFrame()`. Deleting one only removes memFrame's registry entry; your real
 table is left untouched.
 
+### Chain operations
+
+Build a lazy, source-safe chain of transformations and run it once:
+
+```python
+result = (
+    ctx.chain()
+    .filter("score >= 80")
+    .head(100)
+    .mean("score")
+    .run()
+)
+```
+
+Chains support branching, `run_many()`, group-by and `dt` builders, column
+assignment, and persistent results via `collect()`. See
+[Chaining](api/chaining.md).
+
 ## Next Steps
 
 - [Connector](api/connector.md): configure DuckDB, PostgreSQL, or ClickHouse.
@@ -255,6 +273,7 @@ table is left untouched.
 - [Dataset Operations](api/database.md): list, activate, and delete datasets.
 - [Inspect](api/inspect.md), [Cleaning](api/cleaning.md), [Selection](api/selection.md), and [Stats](api/stats.md): work with uploaded data.
 - [Merging](api/merging.md): `merge`, `join`, and `concat` datasets.
+- [Chaining](api/chaining.md): lazy, source-safe chains, branching, and persistent results.
 - [Bar Plots](api/bar.md): create Plotly-backed bar charts.
 - [AI Agent](memframe-ai/agent.md): `memframe_ai` for natural-language data work.
 

@@ -27,6 +27,7 @@
 - Database-native indexes: DuckDB ART, PostgreSQL B-tree/partial/covering, ClickHouse projection indexes (no full data copy) with explicit skipping-index types, plus a guarded ClickHouse `ORDER BY` rebuild.
 - Sync pre-existing DuckDB, PostgreSQL, or ClickHouse tables as datasets — no re-upload.
 - Two-level cache: lineage audit + replayable result tables.
+- Lazy dataset chaining (`ctx.chain()`) with source-safe intermediate snapshots, branching, column assignment, and persistent `collect()`.
 - Optional AI agent layer (`memframe_ai`) for chatting with your CSV.
 - Optional **Logfire observability** for the AI agent layer — traces every agent run, LLM call, and tool call, plus host metrics. Opt-in via `logfire_enabled` (local console needs no token; bring-your-own-key for the cloud).
 
@@ -185,7 +186,7 @@ Full reference lives in [`docs/`](docs/):
 - [Inspection](docs/api/inspect.md) · [Selection](docs/api/selection.md) · [Filter](docs/api/filter.md) · [Clean](docs/api/cleaning.md)
 - [Statistics](docs/api/stats.md) · [Arithmetic](docs/api/arithmetic.md) · [Comparison](docs/api/comparison.md) · [Cumulative](docs/api/cumulative.md)
 - [Sorting](docs/api/sorting.md) · [Index](docs/api/index.md) · [Reshape](docs/api/reshape.md) · [Merge](docs/api/merging.md) · [Transform](docs/api/transform.md)
-- [Plotting](docs/api/bar.md) · [Caching](docs/api/caching.md)
+- [Plotting](docs/api/bar.md) · [Caching](docs/api/caching.md) · [Chaining](docs/api/chaining.md)
 
 Serve locally:
 
