@@ -13,7 +13,11 @@ from memframe.core.analytix.inspection import make_table_ops
 from memframe.core.analytix.selection import make_selection_ops
 from memframe.core.indexing import MF_IDX, visible_columns
 from memframe.core.ingestion.datatype_detector import _generate_6char_id
-from memframe.db_manager.context import ContextManager, _public_value
+from memframe.db_manager.context import (
+    ContextManager,
+    _operation_meta,
+    _public_value,
+)
 from memframe.exceptions import ConnectionNotReady, OperationError
 from memframe.utils.helper import SQLIdentifierSanitizer
 
@@ -350,6 +354,47 @@ class ChainExecutor:
         self.children.append(child)
         return await child.resolve_context()
 
+    async def _run_assign(
+        self,
+        node: ChainNode,
+        working: _ChainContext,
+        *,
+        terminal: bool,
+    ) -> tuple[Any, _ChainContext]:
+        await working._ensure_adapter()
+        meta = node.meta or {}
+        target = meta.get("target")
+        op = meta.get("op")
+        args = await self._resolve_values(tuple(meta.get("args", ())))
+        kwargs = await self._resolve_values(dict(meta.get("kwargs", {})))
+        method, is_coro = await self._target_for_node(
+            working,
+            ChainNode(
+                node_id=node.node_id,
+                op=op,
+                args=(),
+                kwargs={},
+                parent_id=node.parent_id,
+                meta={},
+            ),
+        )
+        raw = await method(*args, **kwargs) if is_coro else method(*args, **kwargs)
+        if isinstance(raw, dict) and raw.get("is_error"):
+            unwrap_response(raw)
+        if not isinstance(raw, dict) or not is_operation_response(raw):
+            raise OperationError(
+                f"Chain assign '{op}' did not produce a generated column result."
+            )
+        adopt = getattr(working, "_aadopt_generated")
+        adopted = await adopt(target, _operation_meta(raw))
+        if terminal:
+            if adopted is not None:
+                return adopted, working
+            return _public_value(
+                raw, renderer=getattr(self.mf, "renderer", "inline"), owner=working
+            ), working
+        return None, working
+
     async def _run_node(
         self,
         node: ChainNode,
@@ -357,6 +402,8 @@ class ChainExecutor:
         *,
         terminal: bool,
     ) -> tuple[Any, _ChainContext]:
+        if (node.meta or {}).get("namespace") == "assign":
+            return await self._run_assign(node, working, terminal=terminal)
         await working._ensure_adapter()
         op = _canonical_op(self.graph.root, node.op)
         method, is_coro = await self._target_for_node(working, node)

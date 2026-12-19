@@ -439,3 +439,53 @@ def test_chain_snapshot_cleanup_on_source_cache_clear(mf, ctx):
     asyncio.run(mf._aclear_cache(ctx._data_id))
     assert _snapshot_rows(mf) == []
     assert _snapshot_tables(mf) == []
+
+
+def test_chain_assign_arithmetic_and_follow_on_filter(mf, ctx):
+    result = (
+        ctx.chain()
+        .assign("double", "mul", "score", 2)
+        .filter("double >= 40")
+        .head(2)
+        .run()
+    )
+    assert list(result.columns) == ["id", "grp", "score", "double"]
+    assert result["double"].tolist() == [60.0, 80.0, 100.0][: len(result)]
+    preview = ctx.chain().assign("double", "mul", "score", 2).run()
+    assert "double" in preview.columns
+    assert "double" not in ctx.head(10).columns
+    assert pd.isna(ctx.head(10).loc[1, "score"])
+
+
+def test_chain_assign_cleaning_and_validation(mf, ctx):
+    result = (
+        ctx.chain()
+        .assign("filled", "fillna", "score", method="mean")
+        .head(5)
+        .run()
+    )
+    assert "filled" in result.columns
+    assert "cleaned_score_mean_filled" not in result.columns
+    assert result["filled"].tolist() == [10.0, 32.5, 30.0, 40.0, 50.0]
+    assert "filled" not in ctx.head(10).columns
+
+    with pytest.raises(OperationError):
+        ctx.chain().assign("x", "dropna").run()
+    with pytest.raises(OperationError):
+        ctx.chain().assign("_mf_idx", "mul", "score", 2).run()
+    assert "x" not in ctx.head(10).columns
+    assert _chain_tables(mf) == []
+
+
+def test_chain_assign_async(ctx):
+    async def run():
+        return await (
+            ctx.chain()
+            .assign("double", "mul", "score", 2)
+            .head(2)
+            .arun()
+        )
+
+    result = asyncio.run(run())
+    assert result["double"].iloc[0] == 20.0
+    assert pd.isna(result["double"].iloc[1])

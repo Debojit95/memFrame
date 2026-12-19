@@ -195,6 +195,27 @@ class Chain:
         record.__name__ = name
         return record
 
+    def assign(self, name: str, op: str, *args: Any, **kwargs: Any) -> "Chain":
+        """Record a single-column operation adopted as column ``name``."""
+        if not isinstance(name, str) or not name:
+            raise TypeError("column name must be a non-empty string")
+        if not isinstance(op, str) or not op:
+            raise TypeError("assignment operation must be a non-empty string")
+        node = self._graph.add_node(
+            self._node_id,
+            f"assign:{op}",
+            (),
+            {},
+            meta={
+                "namespace": "assign",
+                "target": name,
+                "op": op,
+                "args": args,
+                "kwargs": dict(kwargs),
+            },
+        )
+        return Chain(self._graph.root, self._graph, node.node_id)
+
     async def arun(self) -> Any:
         """Execute the path to this node and return the public result."""
         from memframe.chaining.executor import execute_chain

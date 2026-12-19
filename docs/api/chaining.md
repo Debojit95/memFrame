@@ -53,6 +53,22 @@ result = await (
 - `Chain` handles can be passed as the right side of `merge`/`join` or inside
   the `concat` list; the branch is materialized for the join and cleaned up
   afterward.
+- Column assignment adopts a single generated column under a chosen name:
+
+  ```python
+  result = (
+      ctx.chain()
+      .assign("double", "mul", "score", 2)
+      .assign("filled", "fillna", "score", method="mean")
+      .filter("double >= 40")
+      .mean("filled")
+      .run()
+  )
+  ```
+
+  The assigned name is visible to following steps; the source dataset is not
+  modified. Reserved names and operations that do not generate exactly one
+  column raise `OperationError`.
 - Terminal operations: statistics, reports, and plots are returned by the
   final `.run()`/`.arun()` call. Putting a non-table result in the middle of a
   chain raises `OperationError`.
@@ -87,8 +103,6 @@ kept.head()
 
 ## Limits
 
-- Column assignment is not chainable yet (use a generated column name or a
-  direct context assignment).
 - Chain execution snapshots the source dataset server-side and drops all
   temporary datasets/tables/cache rows when the call finishes; `run_many`
   additionally copies branch entry tables to keep shared snapshots isolated.
