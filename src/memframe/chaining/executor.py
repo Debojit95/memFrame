@@ -475,7 +475,10 @@ class ChainExecutor:
                 )
                 if found_schema:
                     self.temp_tables.add((found_schema, new_table))
-                    working.switch(new_table, found_schema)
+                    target_table, target_schema = await self._ensure_indexed(
+                        working, new_table, found_schema
+                    )
+                    working.switch(target_table, target_schema)
                     return None, working
 
             if not is_operation_response(raw):
@@ -512,6 +515,27 @@ class ChainExecutor:
     async def _columns(self, working: _ChainContext, table: str, schema: str) -> list[str]:
         types = await working._adapter.get_column_types(table, schema)
         return list(types.keys())
+
+    async def _ensure_indexed(
+        self, working: _ChainContext, table: str, schema: str
+    ) -> tuple[str, str]:
+        """Give derived tables (e.g. groupby aggregates) a positional index."""
+        all_cols = await self._columns(working, table, schema)
+        if MF_IDX in all_cols:
+            return table, schema
+        q = working._adapter.quote_identifier
+        cols_sql = ", ".join(q(str(col)) for col in all_cols)
+        idx_type = (
+            "Int64"
+            if getattr(self.backend, "backend", None) == "clickhouse"
+            else "BIGINT"
+        )
+        select_sql = (
+            f"SELECT {cols_sql}, "
+            f"CAST(ROW_NUMBER() OVER () - 1 AS {idx_type}) AS {q(MF_IDX)} "
+            f"FROM {self._qualified(schema, table)}"
+        )
+        return await self._create_table_as(working, select_sql)
 
     async def _create_table_as(
         self,
@@ -674,6 +698,13 @@ class ChainExecutor:
                 actual = key if key in all_cols else lower_map.get(key.lower())
                 if actual and actual != MF_IDX:
                     exprs.append(q(actual))
+                elif default is None:
+                    null_type = (
+                        "Nullable(String)"
+                        if getattr(self.backend, "backend", None) == "clickhouse"
+                        else "TEXT"
+                    )
+                    exprs.append(f"CAST(NULL AS {null_type}) AS {q(key)}")
                 else:
                     exprs.append(f"{_sql_literal(default)} AS {q(key)}")
         if has_idx:
