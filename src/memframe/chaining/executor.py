@@ -26,6 +26,31 @@ from .chain import Chain, ChainGraph, ChainNode
 
 logger = logging.getLogger("memFrame")
 
+# Exact allowlist of operations proven not to mutate the source table. Unknown
+# operations are cloned conservatively rather than risking source mutation.
+_READ_ONLY_OPS = frozenset({
+    # inspection
+    "head", "tail", "sample", "info", "describe", "null_analysis",
+    "data_quality_missing_values", "data_quality_completeness_score",
+    "comprehensive_numeric_summary", "statistical_profile_report", "full_table",
+    "columns", "dtypes", "shape", "values", "items", "iterrows", "itertuples",
+    # selection
+    "asof", "at", "iat", "get", "iloc", "select_dtypes",
+    # table transforms that materialize new tables
+    "dropna", "drop", "isna", "notna", "drop_duplicates", "duplicated",
+    "sort_values", "merge", "join", "concat",
+    # stats / reports
+    "count", "min", "max", "mode", "unique", "nunique", "value_counts",
+    "mean", "median", "sum", "std", "var", "sem", "mad", "iqr", "range",
+    "skew", "kurtosis", "entropy", "quantile", "autocorr",
+    "coefficient_of_variation", "outliers_iqr", "outliers_zscore",
+    "corr", "cov", "proportions", "datetime_diff", "time_delta_stats",
+    "event_rate", "time_unit_counts", "weekday_weekend_counts",
+    "holiday_counts",
+    # plots
+    "bar", "bar_polar", "pie", "line", "scatter", "scatter_3d",
+})
+
 
 class _ChainContext(ContextManager):
     """ContextManager pinned to an arbitrary (table, schema) within a chain."""
@@ -120,14 +145,49 @@ class ChainExecutor:
         self.render_final = render_final
         self.temp_data_ids: set[str] = set()
         self.temp_tables: set[tuple[str, str]] = set()
+        self.temp_alias_ids: set[str] = set()
         self.children: list[ChainExecutor] = []
         self.store = ChainSnapshotStore(graph, self.backend)
 
-    async def _prepare(self) -> _ChainContext:
+    def _is_read_only_path(self, path: list[ChainNode]) -> bool:
+        for node in path:
+            if (node.meta or {}).get("namespace"):
+                return False
+            op = _canonical_op(self.graph.root, node.op)
+            if op == "filter":
+                create_flag = node.kwargs.get("create_flag", False)
+                if len(node.args) > 3:
+                    create_flag = node.args[3]
+                if create_flag:
+                    return False
+                continue
+            if op not in _READ_ONLY_OPS:
+                return False
+        return True
+
+    async def _alloc_alias_id(self) -> str:
+        for _ in range(100):
+            data_id = _generate_6char_id()
+            row = await self.backend.fetch_row(
+                f"SELECT data_id FROM {self.backend.csv_registry_table} "
+                f"WHERE data_id = {self.backend.placeholder(1)}",
+                data_id,
+            )
+            if not row:
+                return data_id
+        raise OperationError("Could not allocate a temporary chain id.")
+
+    async def _prepare(self, path: list[ChainNode] | None = None) -> _ChainContext:
         if self.backend is None or self.mf._pool is None:
             raise ConnectionNotReady("Not connected. Call await connect() first.")
-        # ponytail: full server-side snapshot per evaluation; replace with a
-        # metadata-only alias/copy-on-write if large-chain latency matters.
+        if path and self._is_read_only_path(path):
+            await self.root._ensure_adapter()
+            table, schema = await self.root._get_active_context()
+            alias_id = await self._alloc_alias_id()
+            self.temp_alias_ids.add(alias_id)
+            return _ChainContext(self.mf, alias_id, table, schema)
+        # ponytail: mutating/unknown chains snapshot the source server-side;
+        # read-only chains use an alias and never copy the source table.
         clone = await self.mf._uploader._aupload_context(
             self.root, filename=f"chain_{_generate_6char_id()}"
         )
@@ -179,9 +239,13 @@ class ChainExecutor:
         path = self.graph.path(self.node_id)
         if not path:
             raise OperationError("Cannot run an empty chain.")
-        working = await self._prepare()
+        working = await self._prepare(path)
         try:
-            stamp = await self.store.compute_stamp([path])
+            stamp = (
+                await self.store.compute_stamp([path])
+                if len(path) > 1
+                else None
+            )
             start, hit = await self._find_snapshot(
                 path, stamp, len(path) - 2
             )
@@ -211,7 +275,7 @@ class ChainExecutor:
         path = self.graph.path(self.node_id)
         if not path:
             raise OperationError("Cannot resolve an empty chain.")
-        working = await self._prepare()
+        working = await self._prepare(path)
         stamp = await self.store.compute_stamp([path])
         start, hit = await self._find_snapshot(path, stamp, len(path) - 1)
         if hit is not None:
@@ -231,7 +295,7 @@ class ChainExecutor:
         path = self.graph.path(self.node_id)
         if not path:
             raise OperationError("Cannot collect an empty chain.")
-        working = await self._prepare()
+        working = await self._prepare(path)
         try:
             stamp = await self.store.compute_stamp([path])
             start, hit = await self._find_snapshot(
@@ -264,17 +328,27 @@ class ChainExecutor:
             raise OperationError("Cannot run an empty chain.")
         if self.backend is None or self.mf._pool is None:
             raise ConnectionNotReady("Not connected. Call await connect() first.")
-        clone = await self.mf._uploader._aupload_context(
-            self.root, filename=f"chain_{_generate_6char_id()}"
-        )
-        clone_id = clone._data_id
-        base_table, base_schema = await clone._get_active_context()
+        if all(self._is_read_only_path(path) for path in paths):
+            await self.root._ensure_adapter()
+            clone_id = await self._alloc_alias_id()
+            self.temp_alias_ids.add(clone_id)
+            base_table, base_schema = await self.root._get_active_context()
+        else:
+            clone = await self.mf._uploader._aupload_context(
+                self.root, filename=f"chain_{_generate_6char_id()}"
+            )
+            clone_id = clone._data_id
+            base_table, base_schema = await clone._get_active_context()
+            self.temp_data_ids.add(clone_id)
         session = _ChainContext(self.mf, clone_id, base_table, base_schema)
-        self.temp_data_ids.add(clone_id)
         results: list[Any] = [None] * len(paths)
         try:
             await session._ensure_adapter()
-            stamp = await self.store.compute_stamp(paths)
+            stamp = (
+                await self.store.compute_stamp(paths)
+                if any(len(path) > 1 for path in paths)
+                else None
+            )
             with force_deep_cache_scope(True):
                 for branch_index, path in enumerate(paths):
                     start, hit = await self._find_snapshot(
@@ -822,6 +896,11 @@ class ChainExecutor:
                 await self.mf.adelete_table(data_id)
             except Exception as exc:
                 logger.warning("chain cleanup failed for dataset %s: %s", data_id, exc)
+        for alias_id in list(self.temp_alias_ids):
+            try:
+                await self.mf._aclear_cache(alias_id)
+            except Exception as exc:
+                logger.warning("chain cleanup failed for alias %s: %s", alias_id, exc)
         for schema, table in list(self.temp_tables):
             try:
                 qualified = self.backend.qualify_table(schema, table)

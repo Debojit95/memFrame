@@ -103,8 +103,10 @@ kept.head()
 
 ## Limits
 
-- Chain execution snapshots the source dataset server-side and drops all
-  temporary datasets/tables/cache rows when the call finishes; `run_many`
+- Read-only chains (validated against an explicit allowlist) run against the
+  source through a temporary cache alias without copying it. Mutating or
+  unknown operations snapshot the source server-side. All temporary
+  datasets/tables/cache rows are dropped when the call finishes; `run_many`
   additionally copies branch entry tables to keep shared snapshots isolated.
 - Cross-run chain snapshots are keyed by source fingerprint/epoch; edits made
   outside memFrame that keep row count and column set unchanged are not

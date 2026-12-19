@@ -489,3 +489,39 @@ def test_chain_assign_async(ctx):
     result = asyncio.run(run())
     assert result["double"].iloc[0] == 20.0
     assert pd.isna(result["double"].iloc[1])
+
+
+def test_read_only_chain_skips_source_snapshot(mf, ctx, monkeypatch):
+    calls = {"clone": 0}
+    uploader_cls = type(mf._uploader)
+    original = uploader_cls._aupload_context
+
+    async def counted(self, *args, **kwargs):
+        calls["clone"] += 1
+        return await original(self, *args, **kwargs)
+
+    monkeypatch.setattr(uploader_cls, "_aupload_context", counted)
+
+    result = ctx.chain().filter("score >= 30").head(2).mean("score").run()
+    assert result == pytest.approx(35.0)
+    assert calls["clone"] == 0
+
+    ctx.chain().fillna("score", method="mean").head(1).run()
+    assert calls["clone"] == 1
+    assert "cleaned_score_mean_filled" not in ctx.head(10).columns
+
+
+def test_filter_create_flag_is_treated_as_mutating(mf, ctx, monkeypatch):
+    calls = {"clone": 0}
+    uploader_cls = type(mf._uploader)
+    original = uploader_cls._aupload_context
+
+    async def counted(self, *args, **kwargs):
+        calls["clone"] += 1
+        return await original(self, *args, **kwargs)
+
+    monkeypatch.setattr(uploader_cls, "_aupload_context", counted)
+    preview = ctx.chain().filter("score >= 30", create_flag=True).head(2).run()
+    assert calls["clone"] == 1
+    assert "filter_flag_score_gte_30" in preview.columns
+    assert "filter_flag_score_gte_30" not in ctx.head(10).columns
