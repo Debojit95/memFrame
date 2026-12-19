@@ -19,7 +19,10 @@ from memframe.core.indexing import MF_IDX, strip_hidden
 from memframe.core.table import TableData
 from memframe.core.ingestion.datatype_detector import Backend
 from memframe.core.analytix.sql import SQL_CACHE_SCOPE
-from memframe.core.analytix._cache_flags import deep_cache_scope
+from memframe.core.analytix._cache_flags import (
+    deep_cache_scope,
+    force_deep_cache_active,
+)
 from memframe.exceptions import OperationError
 
 logger = logging.getLogger("memFrame.cache")
@@ -916,6 +919,8 @@ class CacheManager:
                 is_deep = False
                 if cache_override is not None:
                     is_deep = bool(cache_override)
+                elif force_deep_cache_active():
+                    is_deep = True
                 else:
                     if decorator_deep_cache is not None:
                         is_deep = decorator_deep_cache

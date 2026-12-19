@@ -14,7 +14,10 @@ from datetime import datetime, timezone
 
 from memframe.core.table import TableData
 from memframe.core.analytix._fetch import fetch_table as _fetch_table
-from memframe.core.analytix._cache_flags import deep_cache_active
+from memframe.core.analytix._cache_flags import (
+    deep_cache_active,
+    force_deep_cache_active,
+)
 from memframe.db_manager.adapters.base import DatabaseAdapter
 from memframe.core.analytix._generated import markers_table
 from memframe.utils.helper import SQLIdentifierSanitizer
@@ -489,10 +492,13 @@ class GroupByStatsOps:
                 if (
                     auto_output
                     and deep_cache_active()
-                    and getattr(self.db, "preview_rows", None)
+                    and (
+                        getattr(self.db, "preview_rows", None)
+                        or force_deep_cache_active()
+                    )
                 ):
                     # Keep the aggregate table as a ref so a later preview_rows
-                    # change can be served without re-executing.
+                    # change (or a chain step) can reuse it.
                     df = await self._fetch_preview(
                         output_table, schema, preview_cols
                     )
@@ -605,7 +611,10 @@ class GroupByStatsOps:
             keep_ref = (
                 auto_output
                 and deep_cache_active()
-                and getattr(self.db, "preview_rows", None)
+                and (
+                    getattr(self.db, "preview_rows", None)
+                    or force_deep_cache_active()
+                )
             )
             df = await self._fetch_preview(output_table, schema, preview_cols)
 

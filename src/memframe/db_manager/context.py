@@ -305,6 +305,12 @@ class ContextManager:
             )
         await self.ainsert(key, value)
 
+    def chain(self):
+        """Return a lazy, source-safe chain rooted at this dataset context."""
+        from memframe.chaining import Chain
+
+        return Chain(self)
+
     def groupby(self, *columns: str):
         # ponytail: unified GroupBy facade (stats + cumulative + window
         # builders) so the flat `groupby` name doesn't collide between

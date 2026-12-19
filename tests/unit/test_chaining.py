@@ -1,0 +1,260 @@
+"""Lazy operation chaining over the existing engines (DuckDB)."""
+
+import asyncio
+
+import pandas as pd
+import pytest
+
+from memframe import MemFrame
+from memframe.exceptions import OperationError
+
+
+@pytest.fixture
+def mf():
+    instance = MemFrame(
+        connection_type="local",
+        connection_params={"db_path": ":memory:"},
+        renderer="pandas",
+    )
+    asyncio.run(instance.aconnect())
+    try:
+        yield instance
+    finally:
+        asyncio.run(instance.aclose())
+
+
+@pytest.fixture
+def ctx(mf):
+    return mf.upload_df(
+        pd.DataFrame(
+            {
+                "id": [1, 2, 3, 4, 5],
+                "grp": ["a", "b", "a", "b", "a"],
+                "score": [10.0, None, 30.0, 40.0, 50.0],
+            }
+        ),
+        filename="chain_source",
+    )
+
+
+@pytest.fixture
+def rich_ctx(mf):
+    return mf.upload_df(
+        pd.DataFrame(
+            {
+                "id": [1, 2, 3, 4, 5, 6],
+                "grp": ["a", "b", "a", "b", "a", "b"],
+                "score": [10.0, None, 30.0, 40.0, 50.0, 20.0],
+                "ts": pd.to_datetime(
+                    [
+                        "2024-01-01", "2024-01-02", "2024-01-03",
+                        "2024-01-04", "2024-01-05", "2024-01-06",
+                    ]
+                ),
+            }
+        ),
+        filename="chain_rich",
+    )
+
+
+def _chain_tables(mf):
+    return asyncio.run(
+        mf._backend.fetch(
+            "SELECT table_name FROM information_schema.tables "
+            "WHERE table_schema = 'memframe_cache' AND table_name LIKE 'chain_%'"
+        )
+    )
+
+
+def _cache_rows(mf, data_id):
+    return asyncio.run(
+        mf._backend.fetchval(
+            f"SELECT COUNT(*) FROM {mf._backend.cache_registry_table} "
+            f"WHERE data_id = {mf._placeholder(1)}",
+            data_id,
+        )
+    )
+
+
+def test_filter_head_mean(ctx):
+    result = ctx.chain().filter("score >= 30").head(2).mean("score").run()
+    assert result == pytest.approx(35.0)
+    source = ctx.head(10)
+    assert source["score"].tolist()[:1] == [10.0]
+    assert "cleaned_score_mean_filled" not in source.columns
+
+
+def test_derived_column_is_isolated(ctx):
+    result = ctx.chain().fillna("score", method="mean").head(5).run()
+    assert "cleaned_score_mean_filled" in result.columns
+    assert result["cleaned_score_mean_filled"].tolist() == [
+        10.0, 32.5, 30.0, 40.0, 50.0,
+    ]
+    source = ctx.head(10)
+    assert "cleaned_score_mean_filled" not in source.columns
+    assert pd.isna(source.loc[1, "score"])
+
+
+def test_dropna_sort_head_and_projections(ctx):
+    sorted_rows = ctx.chain().dropna().sort_values("score", ascending=False).head(2).run()
+    assert sorted_rows["score"].tolist() == [50.0, 40.0]
+
+    numeric = ctx.chain().select_dtypes(include=["numeric"]).head(1).run()
+    assert list(numeric.columns) == ["id", "score"]
+
+    dropped = ctx.chain().drop(axis=1, columns=["grp"]).head(1).run()
+    assert list(dropped.columns) == ["id", "score"]
+
+    projected = ctx.chain().get(["id", "missing"]).head(2).run()
+    assert list(projected.columns) == ["id", "missing"]
+    assert projected["missing"].tolist() == [None, None]
+
+
+def test_sort_and_head_as_final_nodes(ctx):
+    sorted_rows = ctx.chain().sort_values("score", ascending=True).run()
+    assert sorted_rows["score"].iloc[:4].tolist() == [10.0, 30.0, 40.0, 50.0]
+    assert pd.isna(sorted_rows["score"].iloc[4])
+    preview = ctx.chain().head(2).run()
+    assert preview["id"].tolist() == [1, 2]
+
+
+def test_branch_execution_and_cleanup(mf, ctx):
+    tables_before = asyncio.run(mf.alist_tables())
+    source_cache_before = _cache_rows(mf, ctx._data_id)
+
+    base = ctx.chain().filter("score >= 30")
+    left = base.head(1).run()
+    right = base.tail(1).run()
+    assert left["score"].tolist() == [30.0]
+    assert right["score"].tolist() == [50.0]
+
+    assert asyncio.run(mf.alist_tables()) == tables_before
+    assert _cache_rows(mf, ctx._data_id) == source_cache_before
+    assert _chain_tables(mf) == []
+
+
+def test_non_table_intermediate_raises_and_cleans_up(mf, ctx):
+    tables_before = asyncio.run(mf.alist_tables())
+    with pytest.raises(OperationError):
+        ctx.chain().mean("score").head(2).run()
+    assert asyncio.run(mf.alist_tables()) == tables_before
+    assert _chain_tables(mf) == []
+
+
+def test_async_execution_and_unknown_attribute(ctx):
+    async def run():
+        return await ctx.chain().filter("score >= 30").tail(2).mean("score").arun()
+
+    # mean of [40, 50]
+    assert asyncio.run(run()) == pytest.approx(45.0)
+    with pytest.raises(AttributeError):
+        ctx.chain().not_a_method
+    with pytest.raises(ValueError):
+        ctx.chain().groupby()
+    with pytest.raises(AttributeError):
+        ctx.chain().groupby("grp").not_a_method
+
+
+def test_groupby_aggregate_builder_and_map_feature(rich_ctx):
+    grouped = rich_ctx.chain().groupby("grp").sum("score").head(1).run()
+    assert grouped["grp"].tolist() == ["a"]
+    assert grouped["score_sum"].iloc[0] == pytest.approx(90.0)
+
+    mapped = (
+        rich_ctx.chain()
+        .groupby("grp")
+        .mean("score", map_feature=True)
+        .head(2)
+        .run()
+    )
+    assert "score_mean" in mapped.columns
+    assert "score_mean" not in rich_ctx.head(10).columns
+
+    cumulative = (
+        rich_ctx.chain()
+        .groupby("grp")
+        .cumsum("score", order_col="id")
+        .head(2)
+        .run()
+    )
+    assert "cum_score_sum_by_grp_order_by_id" in cumulative.columns
+
+    rolling = (
+        rich_ctx.chain()
+        .groupby("grp")
+        .rolling(2, order_by="id")
+        .mean("score")
+        .head(2)
+        .run()
+    )
+    assert "score_rolling_mean_w2_by_grp" in rolling.columns
+
+    filled = (
+        rich_ctx.chain()
+        .groupby("grp")
+        .fillna("score", method="mean")
+        .head(2)
+        .run()
+    )
+    assert "cleaned_score_mean_filled" in filled.columns
+
+
+def test_dt_namespace_chain(rich_ctx):
+    result = rich_ctx.chain().dt.year("ts").mean("dt_ts_year").run()
+    assert result == pytest.approx(2024.0)
+    assert "dt_ts_year" not in rich_ctx.head(10).columns
+
+
+def test_sample_and_asof_as_intermediates(rich_ctx):
+    sampled_mean = rich_ctx.chain().sample(n=2, random_state=1).mean("id").run()
+    assert 1.0 <= sampled_mean <= 6.0
+
+    asof_rows = (
+        rich_ctx.chain()
+        .asof(where=["2024-01-02", "2024-01-05"], on="ts", subset=["score"])
+        .head(2)
+        .run()
+    )
+    assert len(asof_rows) == 2
+    assert asof_rows["score"].tolist() == [10.0, 50.0]
+
+
+def test_merge_and_concat_with_chain_inputs(mf, rich_ctx):
+    right = mf.upload_df(
+        pd.DataFrame({"grp": ["a", "b"], "w": [1, 2]}),
+        filename="chain_right",
+    )
+    tables_before = asyncio.run(mf.alist_tables())
+    cache_before = _cache_rows(mf, rich_ctx._data_id)
+
+    merged = (
+        rich_ctx.chain()
+        .head(3)
+        .merge(right.chain().head(2), on="grp")
+        .head(5)
+        .run()
+    )
+    assert len(merged) == 3
+    assert "w" in merged.columns
+
+    intermediate = (
+        rich_ctx.chain()
+        .filter("score >= 20")
+        .merge(right, on="grp")
+        .head(2)
+        .run()
+    )
+    assert len(intermediate) == 2 and "w" in intermediate.columns
+
+    combined = (
+        rich_ctx.chain()
+        .head(2)
+        .concat([right.chain().head(2)], axis=0)
+        .head(2)
+        .run()
+    )
+    assert len(combined) == 2 and "w" in combined.columns
+
+    assert asyncio.run(mf.alist_tables()) == tables_before
+    assert _cache_rows(mf, rich_ctx._data_id) == cache_before
+    assert _chain_tables(mf) == []
