@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 from memframe import MemFrame
+from memframe.db_manager.context import ContextManager
 from memframe.exceptions import OperationError
 
 
@@ -258,3 +259,80 @@ def test_merge_and_concat_with_chain_inputs(mf, rich_ctx):
     assert asyncio.run(mf.alist_tables()) == tables_before
     assert _cache_rows(mf, rich_ctx._data_id) == cache_before
     assert _chain_tables(mf) == []
+
+
+def test_collect_returns_persistent_dataset(mf, ctx):
+    tables_before = asyncio.run(mf.alist_tables())
+    source_cache_before = _cache_rows(mf, ctx._data_id)
+
+    collected = ctx.chain().filter("score >= 30").head(2).collect()
+    assert isinstance(collected, ContextManager)
+    assert collected._data_id != ctx._data_id
+    assert collected.head(5)["score"].tolist() == [30.0, 40.0]
+    assert any(
+        table["data_id"] == collected._data_id
+        for table in asyncio.run(mf.alist_tables())
+    )
+    assert _cache_rows(mf, ctx._data_id) == source_cache_before
+    assert _chain_tables(mf) == []
+    assert ctx.shape[0] == 5
+
+    asyncio.run(mf.adelete_table(data_id=collected._data_id))
+    assert asyncio.run(mf.alist_tables()) == tables_before
+
+
+def test_collect_non_table_raises_and_cleans_up(mf, ctx):
+    tables_before = asyncio.run(mf.alist_tables())
+    with pytest.raises(OperationError):
+        ctx.chain().mean("score").collect()
+    assert asyncio.run(mf.alist_tables()) == tables_before
+    assert _chain_tables(mf) == []
+
+
+def test_run_many_shares_prefix_and_cleans_up(mf, ctx, monkeypatch):
+    from memframe.chaining.executor import ChainExecutor
+
+    calls = {"filter": 0}
+    original = ChainExecutor._materialize_filter
+
+    async def counted(self, *args, **kwargs):
+        calls["filter"] += 1
+        return await original(self, *args, **kwargs)
+
+    monkeypatch.setattr(ChainExecutor, "_materialize_filter", counted)
+    tables_before = asyncio.run(mf.alist_tables())
+    source_cache_before = _cache_rows(mf, ctx._data_id)
+
+    base = ctx.chain().filter("score >= 30")
+    left = base.head(1).mean("score")
+    right = base.tail(1).mean("score")
+    results = left.run_many(right)
+
+    assert results[0] == pytest.approx(30.0)
+    assert results[1] == pytest.approx(50.0)
+    assert calls["filter"] == 1
+    assert asyncio.run(mf.alist_tables()) == tables_before
+    assert _cache_rows(mf, ctx._data_id) == source_cache_before
+    assert _chain_tables(mf) == []
+
+
+def test_run_many_isolates_mutating_branches(mf, ctx):
+    base = ctx.chain().filter("id >= 1")
+    mutated = base.fillna("score", method="constant", value=999).head(3)
+    plain = base.head(3)
+
+    mutated_out, plain_out = mutated.run_many(plain)
+    assert "cleaned_score_constant_filled_999" in mutated_out.columns
+    assert "cleaned_score_constant_filled_999" not in plain_out.columns
+    assert pd.isna(plain_out.loc[1, "score"])
+    assert "cleaned_score_constant_filled_999" not in ctx.head(10).columns
+    assert _chain_tables(mf) == []
+
+
+def test_run_many_requires_same_graph(mf, ctx):
+    other = mf.upload_df(
+        pd.DataFrame({"id": [1, 2], "score": [1.0, 2.0]}),
+        filename="chain_other",
+    )
+    with pytest.raises(OperationError):
+        ctx.chain().head(1).run_many(other.chain().head(1))

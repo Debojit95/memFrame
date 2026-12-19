@@ -65,12 +65,34 @@ top = base.head(5).run()
 summary = base.describe().run()
 ```
 
+`run_many()` / `arun_many()` runs several branches in one session and
+materializes shared intermediate prefixes only once (branches still execute on
+isolated copies, so a mutating step in one branch cannot leak into another):
+
+```python
+base = ctx.chain().filter("region == 'North'")
+left = base.head(5).mean("salary")
+right = base.tail(5).mean("salary")
+left_result, right_result = left.run_many(right)
+```
+
+`collect()` / `acollect()` materializes the final table as a persistent
+registered dataset and returns its `ContextManager` (terminal non-table chains
+raise `OperationError`):
+
+```python
+kept = ctx.chain().filter("region == 'North'").head(100).collect()
+kept.head()
+```
+
 ## Limits
 
 - Column assignment is not chainable yet (use a generated column name or a
   direct context assignment).
 - Chain execution snapshots the source dataset server-side and drops all
-  temporary datasets/tables/cache rows when the call finishes.
+  temporary datasets/tables/cache rows when the call finishes; `run_many`
+  additionally copies branch entry tables to keep shared snapshots isolated.
+- Cross-run cache reuse of chain intermediates is not implemented yet.
 
 ## Caching
 

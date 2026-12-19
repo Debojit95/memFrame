@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 import logging
+from collections import Counter
 from datetime import date, datetime
 from typing import Any
 
@@ -120,6 +121,8 @@ class ChainExecutor:
     async def _prepare(self) -> _ChainContext:
         if self.backend is None or self.mf._pool is None:
             raise ConnectionNotReady("Not connected. Call await connect() first.")
+        # ponytail: full server-side snapshot per evaluation; replace with a
+        # metadata-only alias/copy-on-write if large-chain latency matters.
         clone = await self.mf._uploader._aupload_context(
             self.root, filename=f"chain_{_generate_6char_id()}"
         )
@@ -157,6 +160,77 @@ class ChainExecutor:
             for node in path:
                 _, working = await self._run_node(node, working, terminal=False)
         return working
+
+    async def collect(self):
+        """Execute all nodes as relations and persist the final table."""
+        path = self.graph.path(self.node_id)
+        if not path:
+            raise OperationError("Cannot collect an empty chain.")
+        working = await self._prepare()
+        try:
+            with force_deep_cache_scope(True):
+                for node in path:
+                    _, working = await self._run_node(node, working, terminal=False)
+                return await self.mf._uploader._aupload_context(
+                    working, filename=f"chain_result_{_generate_6char_id()}"
+                )
+        finally:
+            await self._cleanup_all()
+
+    async def execute_many(self, node_ids: list[str | None]) -> list[Any]:
+        """Run branches in one session, materializing shared prefixes once."""
+        paths = [self.graph.path(node_id) for node_id in node_ids]
+        if any(not path for path in paths):
+            raise OperationError("Cannot run an empty chain.")
+        if self.backend is None or self.mf._pool is None:
+            raise ConnectionNotReady("Not connected. Call await connect() first.")
+        clone = await self.mf._uploader._aupload_context(
+            self.root, filename=f"chain_{_generate_6char_id()}"
+        )
+        clone_id = clone._data_id
+        base_table, base_schema = await clone._get_active_context()
+        session = _ChainContext(self.mf, clone_id, base_table, base_schema)
+        self.temp_data_ids.add(clone_id)
+
+        counts: Counter[str] = Counter()
+        for path in paths:
+            for node in path[:-1]:
+                counts[node.node_id] += 1
+        shared = {node_id for node_id, count in counts.items() if count >= 2}
+        snapshots: dict[str, tuple[str, str]] = {}
+        results: list[Any] = [None] * len(paths)
+        try:
+            await session._ensure_adapter()
+            with force_deep_cache_scope(True):
+                for branch_index, path in enumerate(paths):
+                    start = 0
+                    source_table, source_schema = base_table, base_schema
+                    for index in range(len(path) - 2, -1, -1):
+                        node_id = path[index].node_id
+                        if node_id in snapshots:
+                            start = index + 1
+                            source_table, source_schema = snapshots[node_id]
+                            break
+                    start_sql = f"SELECT * FROM {self._qualified(source_schema, source_table)}"
+                    copy_table, copy_schema = await self._create_table_as(session, start_sql)
+                    working = _ChainContext(self.mf, clone_id, copy_table, copy_schema)
+                    for node in path[start:-1]:
+                        _, working = await self._run_node(node, working, terminal=False)
+                        if node.node_id in shared and node.node_id not in snapshots:
+                            snap_sql = (
+                                "SELECT * FROM "
+                                f"{self._qualified(working._working_schema, working._working_table)}"
+                            )
+                            snapshots[node.node_id] = await self._create_table_as(
+                                working, snap_sql
+                            )
+                    result, _ = await self._run_node(
+                        path[-1], working, terminal=True
+                    )
+                    results[branch_index] = result
+            return results
+        finally:
+            await self._cleanup_all()
 
     # ── node invocation ─────────────────────────────────────────────
 
@@ -621,3 +695,17 @@ async def execute_chain(graph: ChainGraph, node_id: str | None) -> Any:
     if node_id is None:
         raise OperationError("Cannot run an empty chain.")
     return await ChainExecutor(graph, node_id).execute()
+
+
+async def collect_chain(graph: ChainGraph, node_id: str | None) -> Any:
+    if node_id is None:
+        raise OperationError("Cannot collect an empty chain.")
+    return await ChainExecutor(graph, node_id).collect()
+
+
+async def execute_chains(
+    graph: ChainGraph, node_ids: list[str | None]
+) -> list[Any]:
+    if not node_ids:
+        return []
+    return await ChainExecutor(graph, node_ids[0]).execute_many(node_ids)

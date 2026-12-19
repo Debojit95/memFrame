@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from memframe.exceptions import OperationError
 from memframe.utils.async_sync import async_to_sync
 
 
@@ -204,6 +205,34 @@ class Chain:
     async def run(self) -> Any:
         """Synchronous form of :meth:`arun`."""
         return await self.arun()
+
+    async def acollect(self):
+        """Execute the chain and retain the result as a registered dataset."""
+        from memframe.chaining.executor import collect_chain
+
+        return await collect_chain(self._graph, self._node_id)
+
+    @async_to_sync
+    async def collect(self):
+        """Synchronous form of :meth:`acollect`."""
+        return await self.acollect()
+
+    async def arun_many(self, *others: "Chain") -> list[Any]:
+        """Execute several branches together, sharing their common prefix."""
+        from memframe.chaining.executor import execute_chains
+
+        chains = (self, *others)
+        for chain in chains:
+            if not isinstance(chain, Chain) or chain._graph is not self._graph:
+                raise OperationError(
+                    "run_many requires Chain handles from the same ctx.chain() root."
+                )
+        return await execute_chains(self._graph, [c._node_id for c in chains])
+
+    @async_to_sync
+    async def run_many(self, *others: "Chain") -> list[Any]:
+        """Synchronous form of :meth:`arun_many`."""
+        return await self.arun_many(*others)
 
     def __repr__(self) -> str:
         ops = ".".join(node.op for node in self._graph.path(self._node_id))
