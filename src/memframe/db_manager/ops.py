@@ -237,6 +237,12 @@ class OpsMixin:
                 f"DELETE FROM {self._backend.cache_registry_table} WHERE data_id = {self._placeholder(1)}",
                 data_id,
             )
+        try:
+            from memframe.chaining.cache import clear_chain_snapshots_for_source
+
+            await clear_chain_snapshots_for_source(self._backend, data_id)
+        except Exception as exc:
+            logger.warning("chain snapshot cleanup failed for %s: %s", data_id, exc)
         if self._active_id == data_id:
             self._active_id = None
         logger.info(f"Deleted dataset {data_id}")
@@ -302,6 +308,12 @@ class OpsMixin:
                 f"DELETE FROM {self._backend.cache_registry_table} WHERE data_id = {self._placeholder(1)}",
                 data_id,
             )
+        try:
+            from memframe.chaining.cache import clear_chain_snapshots_for_source
+
+            await clear_chain_snapshots_for_source(self._backend, data_id)
+        except Exception as exc:
+            logger.warning("chain snapshot cleanup failed for %s: %s", data_id, exc)
 
     # ── operation recording (used by ContextManager / wrappers) ──
 

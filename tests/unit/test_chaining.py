@@ -77,6 +77,30 @@ def _cache_rows(mf, data_id):
     )
 
 
+def _snapshot_rows(mf):
+    table = (
+        f"{mf._backend.registry_schema}.memframe_chain_snapshots"
+    )
+    try:
+        return asyncio.run(
+            mf._backend.fetch(
+                f"SELECT root_key, path_key FROM {table}"
+            )
+        )
+    except Exception:
+        return []
+
+
+def _snapshot_tables(mf):
+    return asyncio.run(
+        mf._backend.fetch(
+            "SELECT table_name FROM information_schema.tables "
+            "WHERE table_schema = 'memframe_cache' "
+            "AND table_name LIKE 'mfsnap_%'"
+        )
+    )
+
+
 def test_filter_head_mean(ctx):
     result = ctx.chain().filter("score >= 30").head(2).mean("score").run()
     assert result == pytest.approx(35.0)
@@ -336,3 +360,82 @@ def test_run_many_requires_same_graph(mf, ctx):
     )
     with pytest.raises(OperationError):
         ctx.chain().head(1).run_many(other.chain().head(1))
+
+
+def test_chain_snapshots_reuse_across_runs_and_invalidate(mf, ctx, monkeypatch):
+    from memframe.chaining.executor import ChainExecutor
+
+    calls = {"filter": 0, "head": 0}
+    orig_filter = ChainExecutor._materialize_filter
+    orig_limit = ChainExecutor._materialize_limit
+
+    async def counted_filter(self, *args, **kwargs):
+        calls["filter"] += 1
+        return await orig_filter(self, *args, **kwargs)
+
+    async def counted_limit(self, *args, **kwargs):
+        calls["head"] += 1
+        return await orig_limit(self, *args, **kwargs)
+
+    monkeypatch.setattr(ChainExecutor, "_materialize_filter", counted_filter)
+    monkeypatch.setattr(ChainExecutor, "_materialize_limit", counted_limit)
+
+    source_cache_before = _cache_rows(mf, ctx._data_id)
+    chain = ctx.chain().filter("score >= 30").head(2).mean("score")
+    assert chain.run() == pytest.approx(35.0)
+    assert calls == {"filter": 1, "head": 1}
+    assert _snapshot_rows(mf)
+    assert _snapshot_tables(mf)
+    assert _cache_rows(mf, ctx._data_id) == source_cache_before
+
+    assert chain.run() == pytest.approx(35.0)
+    assert calls == {"filter": 1, "head": 1}
+
+    # Source mutation changes fingerprint/epoch -> stale snapshots miss.
+    ctx.add("score", 5)
+    assert chain.run() == pytest.approx(35.0)
+    assert calls == {"filter": 2, "head": 2}
+
+
+def test_chain_snapshots_share_prefix_across_separate_runs(mf, ctx, monkeypatch):
+    from memframe.chaining.executor import ChainExecutor
+
+    calls = {"filter": 0}
+    original = ChainExecutor._materialize_filter
+
+    async def counted(self, *args, **kwargs):
+        calls["filter"] += 1
+        return await original(self, *args, **kwargs)
+
+    monkeypatch.setattr(ChainExecutor, "_materialize_filter", counted)
+    base = ctx.chain().filter("score >= 30")
+    left = base.head(1).mean("score")
+    right = base.tail(1).mean("score")
+
+    assert left.run() == pytest.approx(30.0)
+    assert right.run() == pytest.approx(50.0)
+    assert calls["filter"] == 1
+
+
+def test_chain_snapshot_clear_and_source_delete_cleanup(mf, ctx):
+    base = ctx.chain().filter("score >= 30").head(1)
+    assert base.run()["id"].tolist() == [3]
+    assert _snapshot_rows(mf) and _snapshot_tables(mf)
+
+    base.clear_cache()
+    assert _snapshot_rows(mf) == []
+    assert _snapshot_tables(mf) == []
+
+    base.run()
+    assert _snapshot_rows(mf) and _snapshot_tables(mf)
+    asyncio.run(mf.adelete_table(data_id=ctx._data_id))
+    assert _snapshot_rows(mf) == []
+    assert _snapshot_tables(mf) == []
+
+
+def test_chain_snapshot_cleanup_on_source_cache_clear(mf, ctx):
+    ctx.chain().filter("score >= 30").head(1).run()
+    assert _snapshot_rows(mf) and _snapshot_tables(mf)
+    asyncio.run(mf._aclear_cache(ctx._data_id))
+    assert _snapshot_rows(mf) == []
+    assert _snapshot_tables(mf) == []

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import inspect
 import logging
-from collections import Counter
 from datetime import date, datetime
 from typing import Any
 
@@ -18,6 +17,7 @@ from memframe.db_manager.context import ContextManager, _public_value
 from memframe.exceptions import ConnectionNotReady, OperationError
 from memframe.utils.helper import SQLIdentifierSanitizer
 
+from .cache import ChainSnapshotStore, node_snapshot_key
 from .chain import Chain, ChainGraph, ChainNode
 
 logger = logging.getLogger("memFrame")
@@ -117,6 +117,7 @@ class ChainExecutor:
         self.temp_data_ids: set[str] = set()
         self.temp_tables: set[tuple[str, str]] = set()
         self.children: list[ChainExecutor] = []
+        self.store = ChainSnapshotStore(graph, self.backend)
 
     async def _prepare(self) -> _ChainContext:
         if self.backend is None or self.mf._pool is None:
@@ -131,22 +132,73 @@ class ChainExecutor:
         self.temp_data_ids.add(clone_id)
         return _ChainContext(self.mf, clone_id, table, schema)
 
+    async def _find_snapshot(
+        self,
+        path: list[ChainNode],
+        stamp: tuple[str, int] | None,
+        max_index: int,
+    ) -> tuple[int, tuple[str, str] | None]:
+        if stamp is None:
+            return 0, None
+        for index in range(max_index, -1, -1):
+            key = node_snapshot_key(self.graph, path[index].node_id)
+            hit = await self.store.lookup(key, stamp)
+            if hit is not None:
+                return index + 1, hit
+        return 0, None
+
+    async def _remember_snapshot(
+        self,
+        path: list[ChainNode],
+        index: int,
+        working: _ChainContext,
+        stamp: tuple[str, int] | None,
+    ) -> None:
+        if stamp is None:
+            return
+        key = node_snapshot_key(self.graph, path[index].node_id)
+        await self.store.store(key, stamp, working)
+
+    async def _copy_snapshot(
+        self,
+        working: _ChainContext,
+        snapshot: tuple[str, str],
+        data_id: str,
+    ) -> _ChainContext:
+        await working._ensure_adapter()
+        table, schema = snapshot
+        select_sql = f"SELECT * FROM {self._qualified(schema, table)}"
+        copy_table, copy_schema = await self._create_table_as(working, select_sql)
+        return _ChainContext(self.mf, data_id, copy_table, copy_schema)
+
     async def execute(self) -> Any:
         path = self.graph.path(self.node_id)
         if not path:
             raise OperationError("Cannot run an empty chain.")
         working = await self._prepare()
-        result: Any = None
         try:
+            stamp = await self.store.compute_stamp([path])
+            start, hit = await self._find_snapshot(
+                path, stamp, len(path) - 2
+            )
+            if hit is not None:
+                working = await self._copy_snapshot(
+                    working, hit, working._data_id
+                )
             with force_deep_cache_scope(True):
                 for index, node in enumerate(path):
+                    if index < start:
+                        continue
                     terminal = self.render_final and index == len(path) - 1
                     result, working = await self._run_node(
                         node, working, terminal=terminal
                     )
                     if terminal:
                         return result
-            return working if not self.render_final else result
+                    await self._remember_snapshot(
+                        path, index, working, stamp
+                    )
+            return working if not self.render_final else None
         finally:
             await self._cleanup_all()
 
@@ -156,9 +208,18 @@ class ChainExecutor:
         if not path:
             raise OperationError("Cannot resolve an empty chain.")
         working = await self._prepare()
+        stamp = await self.store.compute_stamp([path])
+        start, hit = await self._find_snapshot(path, stamp, len(path) - 1)
+        if hit is not None:
+            working = await self._copy_snapshot(
+                working, hit, working._data_id
+            )
         with force_deep_cache_scope(True):
-            for node in path:
+            for index, node in enumerate(path):
+                if index < start:
+                    continue
                 _, working = await self._run_node(node, working, terminal=False)
+                await self._remember_snapshot(path, index, working, stamp)
         return working
 
     async def collect(self):
@@ -168,9 +229,24 @@ class ChainExecutor:
             raise OperationError("Cannot collect an empty chain.")
         working = await self._prepare()
         try:
+            stamp = await self.store.compute_stamp([path])
+            start, hit = await self._find_snapshot(
+                path, stamp, len(path) - 1
+            )
+            if hit is not None:
+                working = await self._copy_snapshot(
+                    working, hit, working._data_id
+                )
             with force_deep_cache_scope(True):
-                for node in path:
-                    _, working = await self._run_node(node, working, terminal=False)
+                for index, node in enumerate(path):
+                    if index < start:
+                        continue
+                    _, working = await self._run_node(
+                        node, working, terminal=False
+                    )
+                    await self._remember_snapshot(
+                        path, index, working, stamp
+                    )
                 return await self.mf._uploader._aupload_context(
                     working, filename=f"chain_result_{_generate_6char_id()}"
                 )
@@ -178,7 +254,7 @@ class ChainExecutor:
             await self._cleanup_all()
 
     async def execute_many(self, node_ids: list[str | None]) -> list[Any]:
-        """Run branches in one session, materializing shared prefixes once."""
+        """Run branches in one session, sharing valid snapshots across paths."""
         paths = [self.graph.path(node_id) for node_id in node_ids]
         if any(not path for path in paths):
             raise OperationError("Cannot run an empty chain.")
@@ -191,39 +267,35 @@ class ChainExecutor:
         base_table, base_schema = await clone._get_active_context()
         session = _ChainContext(self.mf, clone_id, base_table, base_schema)
         self.temp_data_ids.add(clone_id)
-
-        counts: Counter[str] = Counter()
-        for path in paths:
-            for node in path[:-1]:
-                counts[node.node_id] += 1
-        shared = {node_id for node_id, count in counts.items() if count >= 2}
-        snapshots: dict[str, tuple[str, str]] = {}
         results: list[Any] = [None] * len(paths)
         try:
             await session._ensure_adapter()
+            stamp = await self.store.compute_stamp(paths)
             with force_deep_cache_scope(True):
                 for branch_index, path in enumerate(paths):
-                    start = 0
-                    source_table, source_schema = base_table, base_schema
-                    for index in range(len(path) - 2, -1, -1):
-                        node_id = path[index].node_id
-                        if node_id in snapshots:
-                            start = index + 1
-                            source_table, source_schema = snapshots[node_id]
-                            break
-                    start_sql = f"SELECT * FROM {self._qualified(source_schema, source_table)}"
-                    copy_table, copy_schema = await self._create_table_as(session, start_sql)
-                    working = _ChainContext(self.mf, clone_id, copy_table, copy_schema)
-                    for node in path[start:-1]:
-                        _, working = await self._run_node(node, working, terminal=False)
-                        if node.node_id in shared and node.node_id not in snapshots:
-                            snap_sql = (
-                                "SELECT * FROM "
-                                f"{self._qualified(working._working_schema, working._working_table)}"
-                            )
-                            snapshots[node.node_id] = await self._create_table_as(
-                                working, snap_sql
-                            )
+                    start, hit = await self._find_snapshot(
+                        path, stamp, len(path) - 2
+                    )
+                    if hit is not None:
+                        source_table, source_schema = hit
+                    else:
+                        source_table, source_schema = base_table, base_schema
+                    copy_table, copy_schema = await self._create_table_as(
+                        session,
+                        f"SELECT * FROM {self._qualified(source_schema, source_table)}",
+                    )
+                    working = _ChainContext(
+                        self.mf, clone_id, copy_table, copy_schema
+                    )
+                    for index, node in enumerate(path[:-1]):
+                        if index < start:
+                            continue
+                        _, working = await self._run_node(
+                            node, working, terminal=False
+                        )
+                        await self._remember_snapshot(
+                            path, index, working, stamp
+                        )
                     result, _ = await self._run_node(
                         path[-1], working, terminal=True
                     )

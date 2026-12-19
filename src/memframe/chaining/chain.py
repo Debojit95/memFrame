@@ -234,6 +234,20 @@ class Chain:
         """Synchronous form of :meth:`arun_many`."""
         return await self.arun_many(*others)
 
+    async def aclear_cache(self) -> None:
+        """Drop persistent chain snapshots for this chain's root dataset."""
+        from memframe.chaining.cache import ChainSnapshotStore
+
+        store = ChainSnapshotStore(
+            self._graph, getattr(self._graph.root.memframe, "_backend", None)
+        )
+        await store.clear()
+
+    @async_to_sync
+    async def clear_cache(self) -> None:
+        """Synchronous form of :meth:`aclear_cache`."""
+        return await self.aclear_cache()
+
     def __repr__(self) -> str:
         ops = ".".join(node.op for node in self._graph.path(self._node_id))
         return f"Chain({ops or '<root>'})"

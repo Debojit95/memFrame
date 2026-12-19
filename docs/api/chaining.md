@@ -92,10 +92,18 @@ kept.head()
 - Chain execution snapshots the source dataset server-side and drops all
   temporary datasets/tables/cache rows when the call finishes; `run_many`
   additionally copies branch entry tables to keep shared snapshots isolated.
-- Cross-run cache reuse of chain intermediates is not implemented yet.
+- Cross-run chain snapshots are keyed by source fingerprint/epoch; edits made
+  outside memFrame that keep row count and column set unchanged are not
+  detected (same limitation as the existing cache).
 
 ## Caching
 
 Each chain runs under a temporary dataset id, so existing `@record_call`
 caching stores intermediate references and payloads for the chain and cleans
 them up afterward. The source dataset's cache rows and epoch are untouched.
+
+Materialized intermediate nodes are also snapshotted in
+`memframe_csv_registry.memframe_chain_snapshots` and `memframe_cache`
+(`mfsnap_*`). Repeating a chain (or a branch sharing a prefix) reuses snapshots
+while the source fingerprint and cache epoch are unchanged. Snapshots are
+removed by `chain.clear_cache()`, source cache clear, or source dataset delete.
