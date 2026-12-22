@@ -195,7 +195,10 @@ finally:
 ```python
 dataset = await mf.aupload_csv("data/customers.csv")
 dataset = await mf.aupload_parquet("data/events.parquet")
-dataset = await mf.aDataFrame(frame, filename="customers")
+dataset = await mf.aDataFrame(
+    {"name": ["Alice", "Bob"], "score": [95.5, 82.0]},
+    filename="customers",
+)
 dataset = await mf.aupload_json(payload, filename="customers")
 ```
 
@@ -204,7 +207,10 @@ Sync forms are also available:
 ```python
 dataset = mf.upload_csv("data/customers.csv")
 dataset = mf.upload_parquet("data/events.parquet")
-dataset = mf.DataFrame(frame, filename="customers")
+dataset = mf.DataFrame(
+    {"name": ["Alice", "Bob"], "score": [95.5, 82.0]},
+    filename="customers",
+)
 dataset = mf.upload_json(payload, filename="customers")
 ```
 
@@ -221,7 +227,11 @@ full pattern rules.
 
 ```python
 dataset = mf.DataFrame({"name": ["Alice", "Bob"], "score": [95.5, 82.0]})
-dataset = mf.DataFrame(frame, columns=["score", "name"], dtype="float64")
+dataset = mf.DataFrame(
+    {"name": ["Alice", "Bob"], "score": [95.5, 82.0]},
+    columns=["score", "name"],
+    dtype="float64",
+)
 dataset = mf.DataFrame(existing_dataset)   # snapshot into a new dataset
 ```
 

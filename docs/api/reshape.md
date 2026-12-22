@@ -77,8 +77,11 @@ async for chunk in iterator:
 `explode` needs list-like values, so it uses a small local frame:
 
 ```python
-tags = pd.DataFrame({"id": [1, 2], "tags": ["[a, b]", "[b, c]"]})
-tags_ctx = mf.DataFrame(tags, filename="tags")
+# Sample data: memFrame-native dict input.
+tags_ctx = mf.DataFrame(
+    {"id": [1, 2], "tags": ["[a, b]", "[b, c]"]},
+    filename="tags",
+)
 exploded = tags_ctx.explode(column="tags")
 ```
 

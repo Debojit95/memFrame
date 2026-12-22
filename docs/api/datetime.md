@@ -338,8 +338,11 @@ The main example table has no epoch column, so this example uses a small
 local frame:
 
 ```python
-epoch = pd.DataFrame({"epoch_col": [1704067200, 1704153600, 1704240000]})
-epoch_ctx = mf.DataFrame(epoch, filename="epoch")
+# Sample data: memFrame-native dict input.
+epoch_ctx = mf.DataFrame(
+    {"epoch_col": [1704067200, 1704153600, 1704240000]},
+    filename="epoch",
+)
 
 epoch_ctx["epoch_time"] = epoch_ctx.dt.from_timestamp(column="epoch_col", tz="UTC")
 result = epoch_ctx.dt.from_timestamp(value=1704067200, tz="UTC")
@@ -392,12 +395,14 @@ local frame:
 | `"2024-01-03"` | `1704240000` |
 
 ```python
-dates = pd.DataFrame({
-    "date_str": ["2024-01-01", "2024-01-02", "2024-01-03"],
-    "epoch": [1704067200, 1704153600, 1704240000],
-})
+# Sample data: memFrame-native dict input.
 date_ctx = mf.DataFrame(
-    dates, filename="dates", dtypes={"date_str": "VARCHAR"},
+    {
+        "date_str": ["2024-01-01", "2024-01-02", "2024-01-03"],
+        "epoch": [1704067200, 1704153600, 1704240000],
+    },
+    filename="dates",
+    dtypes={"date_str": "VARCHAR"},
 )
 
 date_ctx["date_parsed"] = date_ctx.dt.strptime("date_str", "%Y-%m-%d")

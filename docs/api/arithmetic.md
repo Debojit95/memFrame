@@ -216,13 +216,16 @@ local frame:
 | `2.0` | `1.0` | `5.0` | `3.0` |
 
 ```python
-trig = pd.DataFrame({
-    "angle": [0.0, 0.5, 1.0, 1.5, 2.0],
-    "ratio": [-1.0, -0.5, 0.0, 0.5, 1.0],
-    "x": [1.0, 2.0, 3.0, 4.0, 5.0],
-    "y": [1.0, 1.5, 2.0, 2.5, 3.0],
-})
-trig_ctx = mf.DataFrame(trig, filename="trig")
+# Sample data: memFrame-native dict input.
+trig_ctx = mf.DataFrame(
+    {
+        "angle": [0.0, 0.5, 1.0, 1.5, 2.0],
+        "ratio": [-1.0, -0.5, 0.0, 0.5, 1.0],
+        "x": [1.0, 2.0, 3.0, 4.0, 5.0],
+        "y": [1.0, 1.5, 2.0, 2.5, 3.0],
+    },
+    filename="trig",
+)
 
 trig_ctx["sin_angle"] = trig_ctx.sin("angle")
 trig_ctx["cos_angle"] = trig_ctx.cos("angle")

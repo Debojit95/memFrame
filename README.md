@@ -19,8 +19,7 @@
 
 ## Features
 
-- Database-backed DataFrame API across DuckDB, PostgreSQL, and ClickHouse.
-- Compiles every pandas-style call to backend-native SQL (DuckDB / PostgreSQL / ClickHouse) and runs it in-engine — your data never leaves the database.
+- Database-backed DataFrame API across DuckDB, PostgreSQL, and ClickHouse — compiles every pandas-style call to backend-native SQL and runs it in-engine, so your data never leaves the database.
 - Async-first surface with sync equivalents for every operation.
 - Upload from CSV, Parquet, or pandas DataFrame.
 - Pandas-style `mf.DataFrame(...)` constructor for dicts, frames, or existing dataset contexts.
@@ -185,7 +184,7 @@ Full reference lives in [`docs/`](docs/):
 - [Dataset Operations](docs/api/database.md) — table and active-dataset management.
 - [Inspection](docs/api/inspect.md) · [Selection](docs/api/selection.md) · [Filter](docs/api/filter.md) · [Clean](docs/api/cleaning.md)
 - [Statistics](docs/api/stats.md) · [Arithmetic](docs/api/arithmetic.md) · [Comparison](docs/api/comparison.md) · [Cumulative](docs/api/cumulative.md)
-- [Sorting](docs/api/sorting.md) · [Index](docs/api/index.md) · [Reshape](docs/api/reshape.md) · [Merge](docs/api/merging.md) · [Transform](docs/api/transform.md)
+- [Sorting](docs/api/sorting.md) · [Indexing](docs/api/database-indexes.md) · [Reshape](docs/api/reshape.md) · [Merge](docs/api/merging.md) · [Transform](docs/api/transform.md)
 - [Plotting](docs/api/bar.md) · [Caching](docs/api/caching.md) · [Chaining](docs/api/chaining.md)
 
 Serve locally:

@@ -325,9 +325,11 @@ This example uses a small text column:
 | `"3000"` |
 
 ```python
-raw = pd.DataFrame({"amount_raw": ["1200", "2500", "3000"]})
+# Sample data: memFrame-native dict input.
 raw_ctx = mf.DataFrame(
-    raw, filename="raw", dtypes={"amount_raw": "VARCHAR"},
+    {"amount_raw": ["1200", "2500", "3000"]},
+    filename="raw",
+    dtypes={"amount_raw": "VARCHAR"},
 )
 result = raw_ctx.to_numeric(column="amount_raw")
 ```

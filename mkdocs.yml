@@ -64,6 +64,7 @@ nav:
   - Contributing: CONTRIBUTING.md
   - Code of Conduct: CODE_OF_CONDUCT.md
   - API:
+      - Overview: api/index.md
       - Caching: api/caching.md
       - Internal Row Index: api/indexing.md
       - DB Manager:
@@ -72,10 +73,12 @@ nav:
           - Sync Existing Tables: api/syncdb.md
           - Dataset Operations: api/database.md
       - Example Data: api/example-data.md
+      - Indexing:
+          - Overview: api/database-indexes.md
+          - Index Benefits: api/index-benefits.md
+      - Chaining: api/chaining.md
       - memFrame:
-          - Chaining: api/chaining.md
           - Column Assignment: api/assignment.md
-          - Overview: api/memframe.md
           - Inspect: api/inspect.md
           - Clean: api/cleaning.md
           - Arithmetic: api/arithmetic.md
@@ -92,8 +95,6 @@ nav:
           - Stats: api/stats.md
           - Datetime: api/datetime.md
           - Sorting: api/sorting.md
-          - Database Indexes: api/index.md
-          - Index Benefits: api/index-benefits.md
           - SQL Runner: api/sql.md
           - Reshape: api/reshape.md
           - Merge: api/merging.md

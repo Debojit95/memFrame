@@ -28,12 +28,23 @@ until you actually call `design()`.
 ## Example
 
 ```python
-import pandas as pd
 import plotly.express as px
+from memframe import MemFrame
 from memframe.dashboard import DashboardManager
 from memframe_ai import AISettings
 
-df = pd.DataFrame({"region": ["A", "B", "C"], "sales": [10, 20, 30]})
+# Sample data: memFrame-native input; renderer="pandas" returns a frame for Plotly.
+mf = MemFrame(
+    connection_type="local",
+    connection_params={"db_path": ":memory:"},
+    renderer="pandas",
+)
+mf.connect()
+df = mf.DataFrame(
+    {"region": ["A", "B", "C"], "sales": [10, 20, 30]},
+    filename="dashboard_demo",
+).head()
+mf.close()
 
 dm = DashboardManager()
 dm.add("Sales by region", px.bar(df, x="region", y="sales"))

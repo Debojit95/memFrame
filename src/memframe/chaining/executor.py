@@ -74,17 +74,23 @@ def _canonical_op(root: Any, op: str) -> str:
     if op.startswith("a") and len(op) > 1:
         try:
             root._lazy_init_wrappers()
-            if any(hasattr(w, op[1:]) for w in root._wrappers):
-                return op[1:]
+            for wrapper in root._wrappers:
+                # Only strip the leading "a" when it really names an async
+                # twin (e.g. amean), never natural a-prefixed ops like asin.
+                if hasattr(wrapper, op) and inspect.iscoroutinefunction(
+                    getattr(wrapper, op)
+                ):
+                    return op[1:]
         except AttributeError:
             pass
     return op
 
 
 def _resolve_callable_on(obj: Any, op: str) -> tuple[Any, bool]:
-    # Always try the async twin first; natural a-prefixed names (`asof`, `at`,
-    # `add`, `abs`, ...) also have `a`-prefixed twins.
-    names = ["a" + op, op]
+    # Prefer the exact public name first: its unwrapped coroutine is the real
+    # implementation and avoids collisions like sin vs asin / cos vs acos.
+    names = [op, "a" + op]
+    fallback = None
     for name in names:
         if not hasattr(obj, name):
             continue
@@ -97,8 +103,10 @@ def _resolve_callable_on(obj: Any, op: str) -> tuple[Any, bool]:
             if owner is not None:
                 unwrapped = unwrapped.__get__(owner, type(owner))
             return unwrapped, True
-        if callable(attr):
-            return attr, False
+        if callable(attr) and fallback is None:
+            fallback = attr
+    if fallback is not None:
+        return fallback, False
     raise OperationError(f"Unknown chained operation: {op!r}")
 
 
@@ -533,6 +541,11 @@ class ChainExecutor:
                 return None, await self._materialize_asof(
                     node, method, working
                 )
+
+            if op in ("rename", "update") and is_operation_response(raw):
+                # These mutate the active working table in place without
+                # declaring new_table metadata.
+                return None, working
 
             new_table = raw.get("new_table")
             preferred_schema = None

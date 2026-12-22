@@ -9,7 +9,8 @@ inline.
 
 ```python
 # In Colab: !pip install -q memframe
-import pandas as pd
+import datetime
+
 from memframe import MemFrame
 
 mf = MemFrame(
@@ -18,22 +19,22 @@ mf = MemFrame(
 )
 mf.connect()
 
+# Sample data: memFrame-native split table (no DataFrame dependency).
 rows = [
-    [1, "2024-01-01", "2024-01-01 09:15", "2024-01", "North", "A", 10.0, 50000, 5000, 88.5, 25, "ok"],
-    [2, "2024-01-02", "2024-01-02 10:30", "2024-01", "South", "B", 20.0, 60000, 6000, 92.0, 32, None],
-    [3, "2024-01-03", "2024-01-03 11:45", "2024-01", "North", "A", 30.0, 55000, 5500, None, 41, "ok"],
-    [4, "2024-02-01", "2024-02-01 14:00", "2024-02", "South", "C", 40.0, 65000, 6500, 60.0, 29, "ok"],
-    [5, "2024-02-02", "2024-02-02 15:15", "2024-02", "North", "B", 50.0, 52000, 5200, 95.0, 36, None],
+    [1, datetime.datetime(2024, 1, 1), datetime.datetime(2024, 1, 1, 9, 15), "2024-01", "North", "A", 10.0, 50000, 5000, 88.5, 25, "ok"],
+    [2, datetime.datetime(2024, 1, 2), datetime.datetime(2024, 1, 2, 10, 30), "2024-01", "South", "B", 20.0, 60000, 6000, 92.0, 32, None],
+    [3, datetime.datetime(2024, 1, 3), datetime.datetime(2024, 1, 3, 11, 45), "2024-01", "North", "A", 30.0, 55000, 5500, None, 41, "ok"],
+    [4, datetime.datetime(2024, 2, 1), datetime.datetime(2024, 2, 1, 14, 0), "2024-02", "South", "C", 40.0, 65000, 6500, 60.0, 29, "ok"],
+    [5, datetime.datetime(2024, 2, 2), datetime.datetime(2024, 2, 2, 15, 15), "2024-02", "North", "B", 50.0, 52000, 5200, 95.0, 36, None],
 ]
-frame = pd.DataFrame(rows, columns=[
-    "id", "date", "event_time", "month", "region", "category",
-    "sales", "salary", "bonus", "score", "age", "notes",
-])
-frame["date"] = pd.to_datetime(frame["date"])
-frame["event_time"] = pd.to_datetime(frame["event_time"])
-
 ctx = mf.DataFrame(
-    frame,
+    {
+        "columns": [
+            "id", "date", "event_time", "month", "region", "category",
+            "sales", "salary", "bonus", "score", "age", "notes",
+        ],
+        "data": rows,
+    },
     filename="example",
     dtypes={"month": "VARCHAR", "notes": "VARCHAR"},
 )
@@ -53,7 +54,7 @@ implementation details.
 
 ## Schema
 
-| Column | pandas dtype | memFrame / DuckDB type | Example values | Used by |
+| Column | Python/Arrow type | memFrame / DuckDB type | Example values | Used by |
 | --- | --- | --- | --- | --- |
 | `id` | `int64` | `BIGINT` | `1 … 5` | selection, sorting, joins |
 | `date` | `datetime64[ns]` | `TIMESTAMP` | `2024-01-01 …` | datetime, `order_by` |

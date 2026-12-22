@@ -19,8 +19,14 @@ Users normally call merging directly on a dataset context returned by an upload
 operation:
 
 ```python
-left = mf.DataFrame(left_frame, filename="left")
-right = mf.DataFrame(right_frame, filename="right")
+left = mf.DataFrame(
+    {"id": [1, 2, 3], "region": ["North", "South", "North"], "sales": [10.0, 20.0, 30.0]},
+    filename="left",
+)
+right = mf.DataFrame(
+    {"id": [1, 2, 4], "customer_id": [101, 102, 104], "category": ["A", "B", "C"], "score": [88.5, 92.0, 75.0]},
+    filename="right",
+)
 
 merged = left.merge(right, on="id")
 ```
@@ -28,8 +34,14 @@ merged = left.merge(right, on="id")
 The same methods are available asynchronously:
 
 ```python
-left = await mf.aDataFrame(left_frame, filename="left")
-right = await mf.aDataFrame(right_frame, filename="right")
+left = await mf.aDataFrame(
+    {"id": [1, 2, 3], "region": ["North", "South", "North"], "sales": [10.0, 20.0, 30.0]},
+    filename="left",
+)
+right = await mf.aDataFrame(
+    {"id": [1, 2, 4], "customer_id": [101, 102, 104], "category": ["A", "B", "C"], "score": [88.5, 92.0, 75.0]},
+    filename="right",
+)
 
 merged = await left.amerge(right, on="id")
 ```
@@ -82,19 +94,24 @@ Merge examples use two small local frames (not the shared `ctx`).
 | `4` | `104` | `C` | `75.0` |
 
 ```python
-left_frame = pd.DataFrame({
-    "id": [1, 2, 3],
-    "region": ["North", "South", "North"],
-    "sales": [10.0, 20.0, 30.0],
-})
-right_frame = pd.DataFrame({
-    "id": [1, 2, 4],
-    "customer_id": [101, 102, 104],
-    "category": ["A", "B", "C"],
-    "score": [88.5, 92.0, 75.0],
-})
-left = mf.DataFrame(left_frame, filename="left")
-right = mf.DataFrame(right_frame, filename="right")
+# Sample data: memFrame-native dict inputs.
+left = mf.DataFrame(
+    {
+        "id": [1, 2, 3],
+        "region": ["North", "South", "North"],
+        "sales": [10.0, 20.0, 30.0],
+    },
+    filename="left",
+)
+right = mf.DataFrame(
+    {
+        "id": [1, 2, 4],
+        "customer_id": [101, 102, 104],
+        "category": ["A", "B", "C"],
+        "score": [88.5, 92.0, 75.0],
+    },
+    filename="right",
+)
 
 # Inner merge on a shared key
 merged = left.merge(right, on="id")
@@ -121,8 +138,23 @@ side_by_side = left.concat([right], axis=1, join="outer")
 Async and chained forms (every call returns a live context):
 
 ```python
-left = await mf.aDataFrame(left_frame, filename="left")
-right = await mf.aDataFrame(right_frame, filename="right")
+left = await mf.aDataFrame(
+    {
+        "id": [1, 2, 3],
+        "region": ["North", "South", "North"],
+        "sales": [10.0, 20.0, 30.0],
+    },
+    filename="left",
+)
+right = await mf.aDataFrame(
+    {
+        "id": [1, 2, 4],
+        "customer_id": [101, 102, 104],
+        "category": ["A", "B", "C"],
+        "score": [88.5, 92.0, 75.0],
+    },
+    filename="right",
+)
 
 merged = await left.amerge(right, on="id")
 merged.head()

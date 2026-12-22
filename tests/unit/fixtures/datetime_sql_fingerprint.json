@@ -512,7 +512,7 @@
    ],
    [
     "exec",
-    "UPDATE\"s\".\"t\"SET\"dt_ts_days_in_month\"=EXTRACT(DAYFROM(DATE_TRUNC('month',\"ts\")+INTERVAL'1month-1day'))",
+    "UPDATE\"s\".\"t\"SET\"dt_ts_days_in_month\"=EXTRACT(DAYFROMLAST_DAY(\"ts\"))",
     []
    ],
    [
