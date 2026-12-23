@@ -21,6 +21,7 @@ from memframe.exceptions import (
     ConfigurationError,
     ConnectionNotReady,
     DataNotFound,
+    OperationError,
 )
 from memframe.utils.async_sync import async_to_sync
 from memframe.core.analytix._response import is_operation_response, unwrap_response
@@ -205,10 +206,49 @@ class ContextManager:
 
     dt: "DateTimeWrapper"
 
+    def _builder_mode(self) -> bool:
+        return bool(getattr(self.memframe, "sql_builder", False))
+
+    def _builder_public_attr(self, name: str) -> Any:
+        """Resolve a wrapper method as a builder-mode compiler callable."""
+        from memframe.sqlbuilder.dispatch import (
+            is_passthrough,
+            make_operation_callable,
+        )
+
+        self._lazy_init_wrappers()
+        for wrapper in self._wrappers:
+            if not hasattr(wrapper, name):
+                continue
+            attribute = getattr(wrapper, name)
+            if not callable(attribute):
+                return attribute
+            if is_passthrough(name):
+                return _public_result(attribute)
+            is_async = inspect.iscoroutinefunction(attribute)
+            operation = name
+            if (
+                is_async
+                and name.startswith("a")
+                and len(name) > 1
+                and hasattr(wrapper, name[1:])
+            ):
+                operation = name[1:]
+            return make_operation_callable(
+                self, operation, is_async=is_async
+            )
+        raise AttributeError(
+            f"{self.__class__.__name__!r} object has no attribute {name!r}"
+        )
+
     @property
     def dt(self) -> "DateTimeWrapper":
         # ponytail: datetime is `ctx.dt.*` only (no flat `ctx.year`)
         # — avoids `floor/ceil/round/add/sub` collision with ArithmeticWrapper.
+        if self._builder_mode():
+            raise OperationError(
+                "'dt' is not supported in sql_builder mode yet"
+            )
         if not hasattr(self, "_dt_wrapper"):
             from memframe.wrappers.analytix.datetime import DateTimeWrapper
 
@@ -232,6 +272,10 @@ class ContextManager:
         # ponytail: pandas-style attribute access (columns/dtypes/shape) over
         # the same sync bridge as the wrapper methods — one DB round-trip per
         # access, no caching. Properties below shadow the same-named methods.
+        if self._builder_mode():
+            raise OperationError(
+                f"{name!r} is not supported in sql_builder mode yet"
+            )
         self._lazy_init_wrappers()
         for w in self._wrappers:
             if hasattr(w, name):
@@ -307,6 +351,10 @@ class ContextManager:
 
     def chain(self):
         """Return a lazy, source-safe chain rooted at this dataset context."""
+        if self._builder_mode():
+            raise OperationError(
+                "chaining is not supported in sql_builder mode yet"
+            )
         from memframe.chaining import Chain
 
         return Chain(self)
@@ -315,6 +363,10 @@ class ContextManager:
         # ponytail: unified GroupBy facade (stats + cumulative + window
         # builders) so the flat `groupby` name doesn't collide between
         # wrappers.
+        if self._builder_mode():
+            raise OperationError(
+                "groupby is not supported in sql_builder mode yet"
+            )
         from memframe.wrappers.analytix.groupby import GroupBy as UnifiedGroupBy
         from memframe.wrappers.analytix.groupby_cumulative import (
             GroupByCumulativeWrapper,
@@ -337,6 +389,8 @@ class ContextManager:
         # `dt` is a property, not a wrapper method
         if name == "dt":
             return object.__getattribute__(self, "dt")
+        if self._builder_mode():
+            return self._builder_public_attr(name)
         self._lazy_init_wrappers()
         for w in self._wrappers:
             if hasattr(w, name):

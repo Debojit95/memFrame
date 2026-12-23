@@ -9,7 +9,7 @@ from memframe.db_manager.connection import ConnectorManager
 from memframe.db_manager.context import ContextManager
 from memframe.db_manager.ops import OpsMixin
 from memframe.db_manager.setup import DatabaseBackend
-from memframe.exceptions import ConnectionNotReady, ConfigurationError
+from memframe.exceptions import ConnectionNotReady, ConfigurationError, OperationError
 from memframe.utils.async_sync import async_to_sync
 from memframe.utils.render import validate_renderer
 from memframe.utils.json_table import json_to_arrow, select_arrow_columns
@@ -55,9 +55,13 @@ class MemFrame(ContextManager, OpsMixin):
         deep_cache: Optional[bool] = None,
         preview_rows: Optional[int] = None,
         renderer: str = "inline",
+        sql_builder: bool = False,
     ):
         renderer = validate_renderer(renderer)
         super().__init__(self)
+        if not isinstance(sql_builder, bool):
+            raise ConfigurationError("sql_builder must be a boolean")
+        self._sql_builder = sql_builder
         if preview_rows is not None:
             preview_rows = int(preview_rows)
             if preview_rows <= 0:
@@ -71,6 +75,11 @@ class MemFrame(ContextManager, OpsMixin):
             connection_params,
             context_factory=lambda data_id: ContextManager(self, data_id=data_id),
         )
+
+    @property
+    def sql_builder(self) -> bool:
+        """Return whether analytics operations compile SQL instead of executing."""
+        return self._sql_builder
 
     @property
     def _backend(self) -> Optional[DatabaseBackend]:
