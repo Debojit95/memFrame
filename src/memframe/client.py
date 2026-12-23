@@ -9,7 +9,7 @@ from memframe.db_manager.connection import ConnectorManager
 from memframe.db_manager.context import ContextManager
 from memframe.db_manager.ops import OpsMixin
 from memframe.db_manager.setup import DatabaseBackend
-from memframe.exceptions import ConnectionNotReady, ConfigurationError, OperationError
+from memframe.exceptions import ConnectionNotReady, ConfigurationError
 from memframe.utils.async_sync import async_to_sync
 from memframe.utils.render import validate_renderer
 from memframe.utils.json_table import json_to_arrow, select_arrow_columns
