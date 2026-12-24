@@ -35,3 +35,4 @@ __all__ = [
 # Import compiler modules for their registration side effects.
 from . import filter as _filter_compiler  # noqa: F401,E402
 from . import selection as _selection_compiler  # noqa: F401,E402
+from . import sorting as _sorting_compiler  # noqa: F401,E402
