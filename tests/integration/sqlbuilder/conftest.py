@@ -1,5 +1,7 @@
 """Integration roundtrips for compiled analytics SQL."""
 
+import datetime
+
 import pytest
 
 from memframe import MemFrame
@@ -20,6 +22,10 @@ def builder_env():
                 "id": [1, 2, 3, 4, 5],
                 "grp": ["a", "b", "a", "b", "O'Brien"],
                 "x": [10.0, 20.0, 30.0, 40.0, 50.0],
+                "created_at": [
+                    datetime.datetime(2024, 1, day)
+                    for day in range(1, 6)
+                ],
             },
             filename="sqlbuilder_sales",
         )
