@@ -12,6 +12,8 @@ from memframe.exceptions import (
     OperationError,
 )
 from memframe.sqlbuilder import dispatch
+from memframe.sqlbuilder.query import Relation
+from tests.unit.sqlbuilder_helpers import FakeContextManager
 
 
 def _memframe(**kwargs):
@@ -42,34 +44,48 @@ def test_sql_builder_must_be_boolean():
 def test_builder_context_routes_sync_and_async_methods(monkeypatch):
     calls = []
 
-    def fake_compiler(ctx, *args, **kwargs):
-        calls.append((ctx, args, kwargs))
-        return "SELECT 1"
+    def fake_compiler(state, *args, **kwargs):
+        calls.append((state, args, kwargs))
+        return Relation(
+            f'SELECT {args[0]} FROM {state.context.qualified_table()}',
+            columns=("x",),
+            dialect=state.context.dialect,
+        )
 
-    monkeypatch.setitem(dispatch._COMPILERS, "mean", fake_compiler)
+    monkeypatch.setitem(
+        dispatch._COMPILERS, ("context", "mean"), fake_compiler
+    )
 
-    mf = _memframe(sql_builder=True)
-    ctx = ContextManager(mf)
+    ctx = FakeContextManager()
 
-    assert ctx.mean("x") == "SELECT 1"
-    assert calls[-1][0] is ctx
+    assert ctx.mean("x") == ('SELECT x FROM "main"."sales"')
+    assert calls[-1][0].namespace == "context"
+    assert calls[-1][0].relation.columns == (
+        "_mf_idx",
+        "id",
+        "grp",
+        "x",
+        "y",
+        "created_at",
+    )
     assert calls[-1][1] == ("x",)
     assert calls[-1][2] == {}
 
-    assert asyncio.run(ctx.amean("x")) == "SELECT 1"
-    assert calls[-1][0] is ctx
+    assert asyncio.run(ctx.amean("x")) == 'SELECT x FROM "main"."sales"'
     assert calls[-1][1] == ("x",)
 
 
 def test_builder_a_prefixed_operation_names_do_not_strip_real_names(monkeypatch):
     seen = []
 
-    def fake_compiler(ctx, *args, **kwargs):
+    def fake_compiler(state, *args, **kwargs):
         seen.append(args)
-        return "SELECT 1"
+        return Relation("SELECT 1", columns=(), dialect="duckdb")
 
-    monkeypatch.setitem(dispatch._COMPILERS, "asin", fake_compiler)
-    ctx = ContextManager(_memframe(sql_builder=True))
+    monkeypatch.setitem(
+        dispatch._COMPILERS, ("context", "asin"), fake_compiler
+    )
+    ctx = FakeContextManager()
 
     assert ctx.asin("ratio") == "SELECT 1"
     assert asyncio.run(ctx.aasin("ratio")) == "SELECT 1"
@@ -97,18 +113,18 @@ def test_builder_mode_blocks_unimplemented_surfaces():
     with pytest.raises(OperationError, match="sql_builder"):
         ctx.columns
     with pytest.raises(OperationError, match="sql_builder"):
-        ctx.dt
-    with pytest.raises(OperationError, match="sql_builder"):
-        ctx.groupby("grp")
-    with pytest.raises(OperationError, match="sql_builder"):
         ctx.chain()
+    with pytest.raises(OperationError, match="sql_builder"):
+        ctx.dt.year("created_at")
+    with pytest.raises(OperationError, match="sql_builder"):
+        ctx.groupby("grp").mean("x")
 
 
 def test_raw_sql_execution_is_passthrough(monkeypatch):
     def should_not_run(*args, **kwargs):
         raise AssertionError("run_sql was routed through the builder compiler")
 
-    monkeypatch.setitem(dispatch._COMPILERS, "run_sql", should_not_run)
+    monkeypatch.setitem(dispatch._COMPILERS, ("context", "run_sql"), should_not_run)
     ctx = ContextManager(_memframe(sql_builder=True))
 
     # Passthrough reaches the real SQL wrapper, which then notes there is no
@@ -117,18 +133,19 @@ def test_raw_sql_execution_is_passthrough(monkeypatch):
         ctx.run_sql("SELECT 1")
 
 
-def test_dispatch_registry_and_unsupported_error():
+def test_dispatch_registry_and_unsupported_error(monkeypatch):
     operation = "_unit_test_operation"
-    assert not dispatch.is_registered(operation)
 
-    async def compiler(ctx, value):
-        return f"SELECT {value}"
+    async def compiler(state, value):
+        return Relation(f"SELECT {value}", columns=(), dialect="duckdb")
 
     dispatch.register_operation(operation)(compiler)
     try:
         assert dispatch.is_registered(operation)
         assert operation in dispatch.registered_operations()
-        ctx = object()
+        assert operation in dispatch.registered_operations(namespace="context")
+        assert operation not in dispatch.registered_operations(namespace="dt")
+        ctx = FakeContextManager()
         assert dispatch.compile_operation(ctx, operation, 7) == "SELECT 7"
         assert asyncio.run(
             dispatch.acompile_operation(ctx, operation, 8)
@@ -138,18 +155,26 @@ def test_dispatch_registry_and_unsupported_error():
                 dispatch.acompile_operation(ctx, "_missing_operation")
             )
     finally:
-        dispatch._COMPILERS.pop(operation, None)
+        dispatch._COMPILERS.pop(("context", operation), None)
 
     with pytest.raises(OperationError, match="sql_builder"):
-        dispatch.compile_operation(object(), "_missing_operation")
+        dispatch.compile_operation(FakeContextManager(), "_missing_operation")
 
 
-def test_make_operation_callable_metadata():
+def test_make_operation_callable_metadata(monkeypatch):
+    monkeypatch.setitem(
+        dispatch._COMPILERS,
+        ("context", "demo"),
+        lambda state: Relation("SELECT 1", columns=(), dialect="duckdb"),
+    )
+    ctx = FakeContextManager()
     callable_ = dispatch.make_operation_callable(
-        object(), "demo", is_async=False
+        ctx, "demo", is_async=False
     )
     assert callable_.__name__ == "demo"
     async_callable = dispatch.make_operation_callable(
-        object(), "ademo", is_async=True
+        ctx, "demo", is_async=True
     )
-    assert async_callable.__name__ == "ademo"
+    assert async_callable.__name__ == "demo"
+    assert callable_() == "SELECT 1"
+    assert asyncio.run(async_callable()) == "SELECT 1"

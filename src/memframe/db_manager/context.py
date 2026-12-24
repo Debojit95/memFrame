@@ -246,9 +246,9 @@ class ContextManager:
         # ponytail: datetime is `ctx.dt.*` only (no flat `ctx.year`)
         # — avoids `floor/ceil/round/add/sub` collision with ArithmeticWrapper.
         if self._builder_mode():
-            raise OperationError(
-                "'dt' is not supported in sql_builder mode yet"
-            )
+            from memframe.sqlbuilder.builders import BuilderDT
+
+            return BuilderDT(self)
         if not hasattr(self, "_dt_wrapper"):
             from memframe.wrappers.analytix.datetime import DateTimeWrapper
 
@@ -364,9 +364,9 @@ class ContextManager:
         # builders) so the flat `groupby` name doesn't collide between
         # wrappers.
         if self._builder_mode():
-            raise OperationError(
-                "groupby is not supported in sql_builder mode yet"
-            )
+            from memframe.sqlbuilder.builders import BuilderGroupBy
+
+            return BuilderGroupBy(self, columns)
         from memframe.wrappers.analytix.groupby import GroupBy as UnifiedGroupBy
         from memframe.wrappers.analytix.groupby_cumulative import (
             GroupByCumulativeWrapper,

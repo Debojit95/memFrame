@@ -1,20 +1,32 @@
 """Compile-only SQL builder support for memFrame analytics operations."""
 
 from .dispatch import (
+    CompileOptions,
+    CompileState,
     acompile_operation,
+    acompile_operation_with_options,
+    acompile_state,
     compile_operation,
+    compile_operation_with_options,
     is_passthrough,
     is_registered,
+    make_builder_callable,
     make_operation_callable,
     register_operation,
     registered_operations,
 )
 
 __all__ = [
+    "CompileOptions",
+    "CompileState",
     "acompile_operation",
+    "acompile_operation_with_options",
+    "acompile_state",
     "compile_operation",
+    "compile_operation_with_options",
     "is_passthrough",
     "is_registered",
+    "make_builder_callable",
     "make_operation_callable",
     "register_operation",
     "registered_operations",
