@@ -61,8 +61,8 @@ class TableMetadata:
             return False
         return safe in self.column_types
 
-    def require_column(self, column: str) -> str:
-        """Validate a user column against this table and return its safe name."""
+    def resolve_column(self, column: str) -> str:
+        """Resolve a user column case-insensitively against this table."""
         if not isinstance(column, str) or not column:
             raise OperationError("Column name must be a non-empty string")
         try:
@@ -75,12 +75,20 @@ class TableMetadata:
             assert_user_column(safe)
         except ValueError as exc:
             raise OperationError(str(exc)) from exc
-        if safe not in self.column_types:
-            raise OperationError(
-                f"Column '{safe}' not found in "
-                f"'{self.schema}.{self.table}'"
-            )
-        return safe
+        if safe in self.column_types:
+            return safe
+        lowered = safe.lower()
+        for actual in self.column_types:
+            if str(actual).lower() == lowered:
+                return str(actual)
+        raise OperationError(
+            f"Column '{safe}' not found in "
+            f"'{self.schema}.{self.table}'"
+        )
+
+    def require_column(self, column: str) -> str:
+        """Validate a user column against this table and return its safe name."""
+        return self.resolve_column(column)
 
 
 class CompilerContext:

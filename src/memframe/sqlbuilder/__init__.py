@@ -31,3 +31,6 @@ __all__ = [
     "register_operation",
     "registered_operations",
 ]
+
+# Import compiler modules for their registration side effects.
+from . import filter as _filter_compiler  # noqa: F401,E402

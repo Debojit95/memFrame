@@ -150,6 +150,7 @@ def test_metadata_require_column_validates_and_protects_reserved():
         dialect="DuckDB",
     )
     assert meta.require_column("score") == "score"
+    assert meta.resolve_column("SCORE") == "score"
     with pytest.raises(OperationError, match="reserved"):
         meta.require_column("_mf_idx")
     with pytest.raises(OperationError, match="not found"):
