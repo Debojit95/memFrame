@@ -36,5 +36,6 @@ __all__ = [
 from . import filter as _filter_compiler  # noqa: F401,E402
 from . import arithmetic as _arithmetic_compiler  # noqa: F401,E402
 from . import comparison as _comparison_compiler  # noqa: F401,E402
+from . import cumulative as _cumulative_compiler  # noqa: F401,E402
 from . import selection as _selection_compiler  # noqa: F401,E402
 from . import sorting as _sorting_compiler  # noqa: F401,E402
