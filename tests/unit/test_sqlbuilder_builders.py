@@ -102,6 +102,7 @@ def test_dt_proxy_rejects_unknown_attributes_and_unregistered_ops(monkeypatch):
     with pytest.raises(AttributeError):
         ctx.dt.not_a_datetime_method
 
+    monkeypatch.delitem(dispatch._COMPILERS, ("dt", "year"))
     with pytest.raises(OperationError, match="sql_builder"):
         ctx.dt.year("created_at")
 
