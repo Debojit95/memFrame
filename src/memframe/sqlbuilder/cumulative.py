@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, List
+from typing import Any
 
 from memframe.core.indexing import MF_IDX, assert_user_column
 from memframe.exceptions import ConfigurationError, OperationError
@@ -30,17 +30,23 @@ def _resolve_column(relation: Relation, name: Any) -> str:
     raise OperationError(f"Column '{name}' not found in relation")
 
 
-def _order_columns(relation: Relation, order_col: Any) -> List[str]:
+def _order_sql(relation: Relation, order_col: Any) -> str:
+    dialect = relation.dialect
     if order_col is None:
-        if MF_IDX not in relation.columns:
-            raise OperationError(
-                "Cumulative operations require an ordering column or internal index"
+        if MF_IDX in relation.columns:
+            return (
+                f'{quote_identifier("_src", dialect)}.'
+                f'{quote_identifier(MF_IDX, dialect)}'
             )
-        return [MF_IDX]
+        return "(SELECT NULL)"
     requested = [order_col] if isinstance(order_col, str) else list(order_col)
     if not requested:
         raise OperationError("order_col must provide at least one column")
-    return [_resolve_column(relation, column) for column in requested]
+    return ", ".join(
+        f'{quote_identifier("_src", dialect)}.'
+        f'{quote_identifier(_resolve_column(relation, column), dialect)}'
+        for column in requested
+    )
 
 
 def _window_expression(
@@ -79,13 +85,9 @@ def _compile_cumulative(
 ) -> Relation:
     relation = state.relation
     resolved = _resolve_column(relation, column)
-    order_cols = _order_columns(relation, order_col)
     dialect = relation.dialect
     column_sql = f'{quote_identifier("_src", dialect)}.{quote_identifier(resolved, dialect)}'
-    order_sql = ", ".join(
-        f'{quote_identifier("_src", dialect)}.{quote_identifier(name, dialect)}'
-        for name in order_cols
-    )
+    order_sql = _order_sql(relation, order_col)
     expression = _window_expression(operator, column_sql, order_sql, dialect)
     target = sanitize_identifier(
         f"cum_{resolved}_{operator}", allow_qualified=False

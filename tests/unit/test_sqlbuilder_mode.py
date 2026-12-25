@@ -113,8 +113,6 @@ def test_builder_mode_blocks_unimplemented_surfaces():
     with pytest.raises(OperationError, match="sql_builder"):
         ctx.columns
     with pytest.raises(OperationError, match="sql_builder"):
-        ctx.chain()
-    with pytest.raises(OperationError, match="sql_builder"):
         ctx.dt.year("created_at")
     with pytest.raises(OperationError, match="sql_builder"):
         ctx.groupby("grp").mean("x")

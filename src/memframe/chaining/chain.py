@@ -218,9 +218,22 @@ class Chain:
 
     async def arun(self) -> Any:
         """Execute the path to this node and return the public result."""
+        if getattr(self._graph.root.memframe, "sql_builder", False):
+            return await self.ato_sql()
         from memframe.chaining.executor import execute_chain
 
         return await execute_chain(self._graph, self._node_id)
+
+    async def ato_sql(self) -> str:
+        """Compile the lazy chain into a standalone SQL query."""
+        from memframe.sqlbuilder.chain import compile_chain
+
+        return await compile_chain(self._graph, self._node_id)
+
+    @async_to_sync
+    async def to_sql(self) -> str:
+        """Synchronous form of :meth:`ato_sql`."""
+        return await self.ato_sql()
 
     @async_to_sync
     async def run(self) -> Any:
@@ -229,6 +242,10 @@ class Chain:
 
     async def acollect(self):
         """Execute the chain and retain the result as a registered dataset."""
+        if getattr(self._graph.root.memframe, "sql_builder", False):
+            raise OperationError(
+                "collect() is not supported in sql_builder mode; use to_sql()"
+            )
         from memframe.chaining.executor import collect_chain
 
         return await collect_chain(self._graph, self._node_id)
@@ -248,6 +265,8 @@ class Chain:
                 raise OperationError(
                     "run_many requires Chain handles from the same ctx.chain() root."
                 )
+        if getattr(self._graph.root.memframe, "sql_builder", False):
+            return [await chain.ato_sql() for chain in chains]
         return await execute_chains(self._graph, [c._node_id for c in chains])
 
     @async_to_sync

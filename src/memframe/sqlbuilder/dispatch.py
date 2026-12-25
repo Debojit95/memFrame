@@ -10,7 +10,6 @@ from typing import Any, Callable, Dict, FrozenSet, Mapping, Optional, Tuple
 from memframe.exceptions import OperationError
 from memframe.sqlbuilder.context import CompilerContext
 from memframe.sqlbuilder.query import Relation, from_table, render_relation
-from memframe.sqlbuilder.render import finalize_sql
 from memframe.utils.async_sync import async_to_sync
 
 CompilerCallable = Callable[..., Any]
@@ -123,6 +122,25 @@ def _lookup(namespace: str, operation: str) -> CompilerCallable:
     return func
 
 
+async def acompile_relation(
+    state: CompileState,
+    operation: str,
+    *args: Any,
+    **kwargs: Any,
+) -> Relation:
+    """Compile one operation and return its intermediate Relation."""
+    func = _lookup(state.namespace, operation)
+    result = func(state, *args, **kwargs)
+    if inspect.isawaitable(result):
+        result = await result
+    if not isinstance(result, Relation):
+        raise OperationError(
+            f"sql_builder compiler for {operation!r} returned an unsupported "
+            f"result type: {type(result).__name__}"
+        )
+    return result
+
+
 async def acompile_state(
     state: CompileState,
     operation: str,
@@ -130,18 +148,8 @@ async def acompile_state(
     **kwargs: Any,
 ) -> Any:
     """Compile one operation from an already prepared state."""
-    func = _lookup(state.namespace, operation)
-    result = func(state, *args, **kwargs)
-    if inspect.isawaitable(result):
-        result = await result
-    if isinstance(result, Relation):
-        return render_relation(result)
-    if isinstance(result, str):
-        return finalize_sql(result)
-    raise OperationError(
-        f"sql_builder compiler for {operation!r} returned an unsupported "
-        f"result type: {type(result).__name__}"
-    )
+    result = await acompile_relation(state, operation, *args, **kwargs)
+    return render_relation(result)
 
 
 async def _prepare_state(

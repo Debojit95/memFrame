@@ -351,10 +351,6 @@ class ContextManager:
 
     def chain(self):
         """Return a lazy, source-safe chain rooted at this dataset context."""
-        if self._builder_mode():
-            raise OperationError(
-                "chaining is not supported in sql_builder mode yet"
-            )
         from memframe.chaining import Chain
 
         return Chain(self)
