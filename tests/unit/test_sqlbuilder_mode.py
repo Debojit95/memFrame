@@ -96,9 +96,9 @@ def test_unregistered_builder_operation_fails_loudly():
     ctx = ContextManager(_memframe(sql_builder=True))
 
     with pytest.raises(OperationError, match="sql_builder"):
-        ctx.mean("x")
+        ctx.merge("other")
     with pytest.raises(OperationError, match="sql_builder"):
-        asyncio.run(ctx.amean("x"))
+        asyncio.run(ctx.amerge("other"))
 
 
 def test_unknown_attribute_still_raises_attribute_error():
