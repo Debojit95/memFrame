@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Iterable, List, Optional, Sequence, Tuple, Union
 
-from memframe.core.indexing import visible_columns
+from memframe.core.indexing import assert_user_column, visible_columns
 from memframe.exceptions import OperationError
 from memframe.sqlbuilder.render import (
     finalize_sql,
@@ -369,6 +369,37 @@ class CTEBuilder:
             for name, sql in self._entries
         )
         return finalize_sql(f"WITH {cte_list} {final_sql}")
+
+
+def with_generated_column(
+    relation: Relation,
+    expression: str,
+    name: str,
+) -> Relation:
+    """Project a relation with a computed column appended or replaced."""
+    try:
+        assert_user_column(name)
+    except ValueError as exc:
+        raise OperationError(str(exc)) from exc
+    alias = quote_identifier("_src", relation.dialect)
+    quoted_name = quote_identifier(name, relation.dialect)
+    items: List[str] = []
+    output: List[str] = []
+    replaced = False
+    for column in relation.columns:
+        if str(column) == name:
+            items.append(f"{expression} AS {quoted_name}")
+            output.append(str(column))
+            replaced = True
+        else:
+            items.append(
+                f"{alias}.{quote_identifier(column, relation.dialect)}"
+            )
+            output.append(str(column))
+    if not replaced:
+        items.append(f"{expression} AS {quoted_name}")
+        output.append(name)
+    return select_expressions(relation, items, columns=output)
 
 
 def render_relation(relation: Relation, *, include_hidden: bool = False) -> str:
