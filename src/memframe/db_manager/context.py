@@ -311,6 +311,12 @@ class ContextManager:
         """
         if not isinstance(key, str):
             raise TypeError("column name must be a string")
+        if self._builder_mode():
+            raise OperationError(
+                "column assignment mutates the source table and is not "
+                "supported in sql_builder mode; call ctx.insert(...) for "
+                "read-only SQL or use chain().assign(...)"
+            )
         meta = getattr(value, "attrs", {}).get("memframe_op")
         if meta is None:
             meta = self._pop_result_meta(value)
@@ -332,6 +338,12 @@ class ContextManager:
         """Explicitly awaitable form of ``ctx[key] = value``."""
         if not isinstance(key, str):
             raise TypeError("column name must be a string")
+        if self._builder_mode():
+            raise OperationError(
+                "column assignment mutates the source table and is not "
+                "supported in sql_builder mode; call ctx.insert(...) for "
+                "read-only SQL or use chain().assign(...)"
+            )
         meta = getattr(value, "attrs", {}).get("memframe_op")
         if meta is None:
             meta = self._pop_result_meta(value)
@@ -405,6 +417,10 @@ class ContextManager:
 
     async def aclear_cache(self) -> None:
         """Clear the active dataset's deep-cache tables and registry rows."""
+        if self._builder_mode():
+            raise OperationError(
+                "cache administration is not supported in sql_builder mode"
+            )
         data_id = self._data_id or getattr(self.memframe, "_active_id", None)
         if not data_id:
             from memframe.core.analytix.sql import SQL_CACHE_SCOPE
