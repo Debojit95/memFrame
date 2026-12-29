@@ -51,6 +51,7 @@ from . import stats as _stats_compiler  # noqa: F401,E402
 from . import window as _window_compiler  # noqa: F401,E402
 from . transform import binning as _transform_binning_compiler  # noqa: F401,E402
 from . transform import encoding as _transform_encoding_compiler  # noqa: F401,E402
+from . transform import composition as _transform_composition_compiler  # noqa: F401,E402
 from . transform import scaling as _transform_scaling_compiler  # noqa: F401,E402
 from . import selection as _selection_compiler  # noqa: F401,E402
 from . import sorting as _sorting_compiler  # noqa: F401,E402
