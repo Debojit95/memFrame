@@ -34,6 +34,17 @@ def test_groupby_mean_and_agg_sql():
     assert 'AVG("_src"."x") AS "x_mean"' in agg
     assert 'MIN("_src"."y") AS "y_min"' in agg
 
+    direct = ctx.agg(group_cols=["grp"], agg_dict={"x": ["sum", "mean"]})
+    assert direct == ctx.groupby("grp").agg({"x": ["sum", "mean"]})
+    direct_str = ctx.agg(group_cols="grp", agg_dict={"x": ["sum"]})
+    assert 'SUM("_src"."x") AS "x_sum"' in direct_str
+    mapped = ctx.agg(
+        group_cols="grp",
+        agg_dict={"x": ["mean"]},
+        map_feature=True,
+    )
+    assert 'OVER (PARTITION BY "_src"."grp")' in mapped
+
 
 def test_groupby_multiple_groups_and_case_resolution():
     ctx = FakeContextManager()
@@ -72,6 +83,10 @@ def test_groupby_event_rate_sql():
 
 def test_groupby_stats_validation():
     ctx = FakeContextManager()
+    with pytest.raises(OperationError, match="group-by"):
+        ctx.agg(group_cols=[], agg_dict={"x": ["sum"]})
+    with pytest.raises(OperationError, match="mapping"):
+        ctx.agg(group_cols="grp", agg_dict="nope")
     with pytest.raises(OperationError, match="Unsupported group-by stat"):
         ctx.groupby("grp").agg({"x": ["nope"]})
     with pytest.raises(OperationError, match="non-empty mapping"):

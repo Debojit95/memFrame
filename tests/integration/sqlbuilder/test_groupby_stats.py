@@ -33,6 +33,12 @@ def test_groupby_mean_and_agg_roundtrip(builder_env):
 
     count = mf.run_sql(ctx.groupby("grp").count("id")).sort_values("grp")
     assert count["id_count"].tolist() == [2, 3]
+
+    direct = mf.run_sql(
+        ctx.agg(group_cols="grp", agg_dict={"x": ["sum"], "y": ["max"]})
+    ).sort_values("grp")
+    assert direct["x_sum"].tolist() == [30.0, 120.0]
+    assert direct["y_max"].tolist() == [3.0, 9.0]
     assert mf.list_tables() == tables_before
 
 

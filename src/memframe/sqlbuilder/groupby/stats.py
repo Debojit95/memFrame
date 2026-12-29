@@ -146,6 +146,39 @@ async def compile_group_agg(
     )
 
 
+@dispatch.register_operation("agg")
+async def compile_direct_agg(
+    state: dispatch.CompileState,
+    group_cols: Any,
+    agg_dict: Any,
+    new_table: Optional[str] = None,
+    map_feature: bool = False,
+) -> Relation:
+    """Compile the direct ``ctx.agg(group_cols, agg_dict)`` entry point."""
+    if isinstance(group_cols, str):
+        columns = [group_cols]
+    else:
+        try:
+            columns = [str(col) for col in group_cols]
+        except TypeError as exc:
+            raise OperationError(
+                "group_cols must be a column name or list of column names"
+            ) from exc
+    if not columns:
+        raise OperationError("At least one group-by column is required")
+    if not isinstance(agg_dict, dict):
+        raise OperationError("agg_dict must be a mapping")
+    grouped_state = dispatch.CompileState(
+        state.context,
+        state.relation,
+        namespace="groupby",
+        group_cols=tuple(columns),
+    )
+    return await _compile_group_agg(
+        grouped_state, agg_dict, map_feature=map_feature
+    )
+
+
 async def _simple_group_stat(
     state: dispatch.CompileState,
     op: str,
