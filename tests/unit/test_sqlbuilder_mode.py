@@ -96,9 +96,9 @@ def test_unregistered_builder_operation_fails_loudly():
     ctx = ContextManager(_memframe(sql_builder=True))
 
     with pytest.raises(OperationError, match="sql_builder"):
-        ctx.rename({"x": "y"})
+        ctx.items()
     with pytest.raises(OperationError, match="sql_builder"):
-        asyncio.run(ctx.arename({"x": "y"}))
+        asyncio.run(ctx.aitems())
 
 
 def test_unknown_attribute_still_raises_attribute_error():
@@ -113,7 +113,7 @@ def test_builder_mode_blocks_unimplemented_surfaces():
     with pytest.raises(OperationError, match="sql_builder"):
         ctx.columns
     with pytest.raises(OperationError, match="sql_builder"):
-        ctx.rename({"x": "y"})
+        ctx.items()
     with pytest.raises(OperationError, match="sql_builder"):
         ctx.create_index("id")
 
