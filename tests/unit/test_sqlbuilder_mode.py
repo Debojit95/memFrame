@@ -115,7 +115,7 @@ def test_builder_mode_blocks_unimplemented_surfaces():
     with pytest.raises(OperationError, match="sql_builder"):
         ctx.rename({"x": "y"})
     with pytest.raises(OperationError, match="sql_builder"):
-        ctx.pivot(index="id", columns="grp", values="x")
+        ctx.create_index("id")
 
 
 def test_raw_sql_execution_is_passthrough(monkeypatch):
