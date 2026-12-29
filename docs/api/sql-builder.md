@@ -128,10 +128,20 @@ the source instead of running DDL or DML:
 
 ```python
 print(mf.run_sql(ctx.groupby("grp").sum("x")))
+print(mf.run_sql(ctx.agg(group_cols="grp", agg_dict={"x": ["sum", "mean"]})))
 print(mf.run_sql(ctx.describe()))
 print(mf.run_sql(ctx.rename({"grp": "group"})))
 print(mf.run_sql(ctx.astype(dtype_map={"x": "int", "id": "str"})))
 print(mf.run_sql(ctx.insert("weight", [0.5, 1.5, 2.5, 3.5])))
+```
+
+Direct and fluent window entry points both compile:
+
+```python
+print(mf.run_sql(ctx.rolling(column="x", window=2, func="mean", order_by="id")))
+print(mf.run_sql(ctx.on("x").rolling(2, min_periods=1).sum(order_by="id")))
+print(mf.run_sql(ctx.on("x").expanding(min_periods=2).mean(order_by="id")))
+print(mf.run_sql(ctx.on("x").ewm(span=2).mean(order_by="id")))
 ```
 
 ```python
