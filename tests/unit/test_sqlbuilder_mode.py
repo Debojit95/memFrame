@@ -96,9 +96,9 @@ def test_unregistered_builder_operation_fails_loudly():
     ctx = ContextManager(_memframe(sql_builder=True))
 
     with pytest.raises(OperationError, match="sql_builder"):
-        ctx.merge("other")
+        ctx.rename({"x": "y"})
     with pytest.raises(OperationError, match="sql_builder"):
-        asyncio.run(ctx.amerge("other"))
+        asyncio.run(ctx.arename({"x": "y"}))
 
 
 def test_unknown_attribute_still_raises_attribute_error():
@@ -115,7 +115,7 @@ def test_builder_mode_blocks_unimplemented_surfaces():
     with pytest.raises(OperationError, match="sql_builder"):
         ctx.rename({"x": "y"})
     with pytest.raises(OperationError, match="sql_builder"):
-        ctx.merge("x")
+        ctx.pivot(index="id", columns="grp", values="x")
 
 
 def test_raw_sql_execution_is_passthrough(monkeypatch):

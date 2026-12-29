@@ -36,6 +36,7 @@ __all__ = [
 
 # Import compiler modules for their registration side effects.
 from . import filter as _filter_compiler  # noqa: F401,E402
+from . import merging as _merging_compiler  # noqa: F401,E402
 from . cleaning import categorical as _cleaning_categorical_compiler  # noqa: F401,E402
 from . cleaning import datetime as _cleaning_datetime_compiler  # noqa: F401,E402
 from . cleaning import numeric as _cleaning_numeric_compiler  # noqa: F401,E402
