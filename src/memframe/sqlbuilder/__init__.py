@@ -36,6 +36,7 @@ __all__ = [
 
 # Import compiler modules for their registration side effects.
 from . import filter as _filter_compiler  # noqa: F401,E402
+from . groupby import stats as _groupby_stats_compiler  # noqa: F401,E402
 from . import arithmetic as _arithmetic_compiler  # noqa: F401,E402
 from . import comparison as _comparison_compiler  # noqa: F401,E402
 from . import cumulative as _cumulative_compiler  # noqa: F401,E402
