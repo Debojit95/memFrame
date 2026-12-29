@@ -115,7 +115,7 @@ def test_builder_mode_blocks_unimplemented_surfaces():
     with pytest.raises(OperationError, match="sql_builder"):
         ctx.fillna("x")
     with pytest.raises(OperationError, match="sql_builder"):
-        ctx.groupby("grp").mean("x")
+        ctx.merge("x")
 
 
 def test_raw_sql_execution_is_passthrough(monkeypatch):

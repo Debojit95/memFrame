@@ -165,6 +165,7 @@ def test_groupby_rejects_unknown_empty_and_unregistered(monkeypatch):
         ctx.groupby()
     with pytest.raises(AttributeError):
         ctx.groupby("grp").not_a_groupby_method
+    monkeypatch.delitem(dispatch._COMPILERS, ("groupby", "mean"))
     with pytest.raises(OperationError, match="sql_builder"):
         ctx.groupby("grp").mean("x")
 
