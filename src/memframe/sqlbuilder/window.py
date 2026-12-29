@@ -132,8 +132,10 @@ def _agg_expression(
     dialect: str,
     q: float,
     min_periods: int,
+    partition_sql: Optional[str] = None,
 ) -> str:
-    over = f"OVER (ORDER BY {order_sql} {frame_sql})"
+    prefix = f"{partition_sql} " if partition_sql else ""
+    over = f"OVER ({prefix}ORDER BY {order_sql} {frame_sql})"
     if func == "count":
         value = f"COUNT({col_sql}) {over}"
     elif func == "sum":

@@ -96,9 +96,6 @@ async def _compile_group_agg(
     map_feature: bool = False,
     **kwargs: Any,
 ) -> Relation:
-    if state.window is not None:
-        from memframe.sqlbuilder.groupby.window import compile_grouped_window_agg
-        return await compile_grouped_window_agg(state, "agg", agg_dict, **kwargs)
     relation = state.relation
     groups = resolve_group_cols(relation, state.group_cols)
     specs = _build_specs(relation, state, agg_dict)
@@ -134,8 +131,13 @@ async def compile_group_agg(
 ) -> Relation:
     if state.window is not None:
         from memframe.sqlbuilder.groupby.window import compile_grouped_window_agg
+        funcs = kwargs.pop("funcs", None)
+        if funcs is None and isinstance(new_table, (list, tuple)):
+            funcs = new_table
+        if funcs is None:
+            raise OperationError("agg requires a list of window functions")
         return await compile_grouped_window_agg(
-            state, "agg", agg_dict, map_feature=map_feature, **kwargs
+            state, "agg", agg_dict, funcs=funcs, **kwargs
         )
     if not isinstance(agg_dict, dict):
         raise OperationError("agg_dict must be a mapping")
