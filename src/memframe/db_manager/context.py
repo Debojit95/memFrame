@@ -398,6 +398,15 @@ class ContextManager:
         if name == "dt":
             return object.__getattribute__(self, "dt")
         if self._builder_mode():
+            if name in ("on", "rolling", "expanding"):
+                from memframe.sqlbuilder.window_builder import (
+                    make_window_entry,
+                    make_window_on,
+                )
+
+                if name == "on":
+                    return make_window_on(self)
+                return make_window_entry(self, name)
             return self._builder_public_attr(name)
         self._lazy_init_wrappers()
         for w in self._wrappers:

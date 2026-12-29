@@ -63,8 +63,6 @@ def test_ewm_sql_and_clickhouse_variants():
 
 def test_window_validation():
     ctx = FakeContextManager()
-    with pytest.raises(OperationError, match="function"):
-        ctx.rolling("x", 2)
     with pytest.raises(OperationError, match="positive integer"):
         ctx.rolling("x", 0, "mean")
     with pytest.raises(OperationError, match="time-based"):
