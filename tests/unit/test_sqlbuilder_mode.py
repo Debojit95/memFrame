@@ -113,7 +113,7 @@ def test_builder_mode_blocks_unimplemented_surfaces():
     with pytest.raises(OperationError, match="sql_builder"):
         ctx.columns
     with pytest.raises(OperationError, match="sql_builder"):
-        ctx.fillna("x")
+        ctx.rename({"x": "y"})
     with pytest.raises(OperationError, match="sql_builder"):
         ctx.merge("x")
 
