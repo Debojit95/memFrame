@@ -109,6 +109,7 @@ persisted (tables are unordered).
 | [Reshape](reshape.md) | `explode`, `melt`, `pivot`, `pivot_table`, `crosstab`, `transpose`, rank. |
 | [Merge](merging.md) | `merge`/`join`/`concat` across dataset contexts on shared keys. |
 | [Transform](transform.md) | Feature engineering: scaling, binning, polynomial/interaction, encodings, cyclical features. |
+| [SQL Builder](sql-builder.md) | Compile-only mode returning standalone read-only SQL for analytics operations and chains. |
 
 For charts, see the [Plots](bar.md) pages. For connection, ingestion, and
 dataset management, see the [DB Manager](connector.md) pages.

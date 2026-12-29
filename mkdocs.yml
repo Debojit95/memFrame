@@ -77,6 +77,7 @@ nav:
           - Overview: api/database-indexes.md
           - Index Benefits: api/index-benefits.md
       - Chaining: api/chaining.md
+      - SQL Builder: api/sql-builder.md
       - memFrame:
           - Column Assignment: api/assignment.md
           - Inspect: api/inspect.md
