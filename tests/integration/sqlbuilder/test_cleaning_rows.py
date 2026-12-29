@@ -38,12 +38,18 @@ def test_duplicates_roundtrip(builder_env):
     mf, _ = builder_env
     ctx = _row_ctx(mf)
 
-    unique = mf.run_sql(ctx.drop_duplicates(subset=["grp"]))
+    unique = mf.run_sql(
+        ctx.drop_duplicates(subset=["grp"])
+    ).sort_values("id")
     assert unique["id"].tolist() == [1, 2]
-    last = mf.run_sql(ctx.drop_duplicates(subset=["grp"], keep="last"))
+    last = mf.run_sql(
+        ctx.drop_duplicates(subset=["grp"], keep="last")
+    ).sort_values("id")
     assert last["id"].tolist() == [2, 4]
-    none = mf.run_sql(ctx.drop_duplicates(subset=["grp"], keep=False))
+    none = mf.run_sql(
+        ctx.drop_duplicates(subset=["grp"], keep=False)
+    ).sort_values("id")
     assert none["id"].tolist() == [2]
 
-    dup = mf.run_sql(ctx.duplicated(subset=["grp"]))
+    dup = mf.run_sql(ctx.duplicated(subset=["grp"])).sort_values("id")
     assert dup["duplicated"].tolist() == [False, False, True, True]
