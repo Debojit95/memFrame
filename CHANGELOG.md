@@ -6,6 +6,35 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-30
+
+### Added
+- Lazy, source-safe dataset chaining via `ctx.chain()`: record operations into a
+  chain graph, reuse shared prefixes across branches, materialize results with
+  `collect()`, and execute branches together with `run_many()` / `arun_many()`.
+- Column assignment inside chains, including single-column generated operations
+  renamed through `chain().assign(...)`.
+- Cross-backend chain materialization and snapshot caching for DuckDB,
+  PostgreSQL, and ClickHouse, including source-safe read-only paths.
+- Compile-only SQL Builder mode via `MemFrame(..., sql_builder=True)`: analytics
+  operations return standalone, executable SQL strings instead of running or
+  mutating data. Chained operations compile to a single CTE-based statement.
+- SQL Builder support across selection, filtering, sorting, arithmetic,
+  comparison, cumulative, window and grouped operations, datetime operations,
+  cleaning, statistics, transforms, merge/join/concat, reshape, inspection, and
+  read-only schema/assignment/update projections.
+- Dialect-aware SQL generation for DuckDB, PostgreSQL, and ClickHouse, with
+  metadata-only compilation and explicit errors for unsupported or
+  data-shape-dependent operations.
+- SQL Builder documentation, API navigation, executable examples, and coverage /
+  side-effect test guards.
+
+### Documentation
+- Expanded chaining guide with native sample data and reorganized API
+  navigation.
+- Added SQL Builder reference covering compilation, chaining, supported
+  operations, unsupported surfaces, dialects, and `run_sql()` execution.
+
 ## [0.21.3] - 2026-12-18
 
 ### Changed
